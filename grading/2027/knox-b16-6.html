@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Knox B16.6 VJBL Grading Paths</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&display=swap">
+<style>
+/* Layout: the question and its answer (the leagues still possible, in the map's own colours), a band
+   (pool, finishes, league ladder), then one card per Phase One finish, each a bracket down to a league.
+   League colours are the grading map's own and the only colour on the page: everything else is ink
+   and grey (Huan, Nov 2026 design pass; was an orange accent). */
+:root {
+  --bg: #EEF1F4; --surface: #FFFFFF; --sunk: #F6F8FA; --ink: #15202B; --muted: #5B6875; --line: #D5DCE3;
+  --accent: #15202B; --ok: #23784C; --warn: #A86A00; --off: #A7B0BA;
+  --display: "Big Shoulders Display", "Arial Narrow", system-ui, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+/*DARK*/
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1318; --surface: #161D25; --sunk: #1B232C; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3541;
+  --accent: #E6ECF1; --ok: #5CC48C; --warn: #E0A94A; --off: #4C5864; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0E1318; --surface: #161D25; --sunk: #1B232C; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3541;
+  --accent: #E6ECF1; --ok: #5CC48C; --warn: #E0A94A; --off: #4C5864; color-scheme: dark }
+/*/DARK*/
+* { box-sizing: border-box }
+/*BODY*/
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--body); font-variant-numeric: tabular-nums;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 48px }
+/*/BODY*/
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px }
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 700; margin: 0; text-wrap: balance }
+h1 { font-size: clamp(34px, 5.6vw, 54px); line-height: .98 }
+h2 { font-size: 24px }
+/* the answer, right under the question: the leagues still possible, as the map's own chips */
+.answer { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 14px 0 0; font: 700 22px/1 var(--display) }
+.answer small { font: 500 15px/1.3 var(--body); color: var(--muted) }
+/* "VJL4 to RDL" never splits: on a narrow screen the words go above it instead */
+.answer .range { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap }
+.answer .chip { font: 800 clamp(26px, 4.4vw, 36px)/1 var(--display); padding: 5px 11px 6px; border-radius: 6px; border-width: 1.5px }
+.lede { color: var(--muted); max-width: 70ch; margin: 10px 0 0 }
+code, .code { font: 600 .84em/1.3 var(--body); letter-spacing: .02em; background: var(--sunk); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; white-space: nowrap }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px }
+.band { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px }
+@media (max-width: 860px) { .band { grid-template-columns: minmax(0, 1fr) } }
+.sub { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px }
+.sub small { color: var(--muted) }
+.sub small a { color: var(--accent); text-underline-offset: 2px }
+table { border-collapse: collapse; width: 100% }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line) }
+th { font: 600 12px/1.2 var(--body); color: var(--muted) }
+td.n, th.n { text-align: right }
+/* narrow: tighter cells, so a ladder with a D column still fits a 320px phone */
+@media (max-width: 400px) { #ladder th, #ladder td { padding: 5px 3px } }
+tr.me td { font-weight: 600 }
+tr.me td:first-child { box-shadow: inset 3px 0 0 var(--accent) }
+/* every game row shares one grid (subgrid): date | teams | "Who wins?" | home | away. The boxes' label and
+   two buttons each get a shared column, so the boxes line up down the list (Huan, Nov 2026: they
+   zigzagged, each sized to its own names). A played game's names use the box columns, its score the last */
+.games { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto auto auto auto; gap: 8px 10px; margin-top: 14px }
+.game { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; column-gap: 10px; position: relative }
+/* the team's own games carry the ladder's ink bar at the same left edge (Huan, Nov 2026: bold now means the
+   winner, so the row is marked, not the name); the dates sit in by the ladder's cell padding to clear it */
+.game.me::before { content: ""; position: absolute; left: 0; top: -2px; bottom: -2px; width: 3px; background: var(--accent) }
+.game .who { grid-column: 2 / 6 }
+.game .score { grid-column: 6; justify-self: end }
+.game.todo .who { grid-column: 2 }
+.game.todo .seg { display: grid; grid-column: 3 / 7; grid-template-columns: subgrid; column-gap: 0 }
+.game .when { color: var(--muted); font-size: 12px; padding-left: 6px }
+.tocome { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-wrap: pretty }
+/* "Who wins?" inside each unplayed game's buttons, so they read as a question to answer */
+.seg .q { font: 600 12px/1 var(--body); color: var(--ink); padding: 6px 9px; border-right: 1px solid var(--line); white-space: nowrap; align-self: center }
+@media (max-width: 560px) { .seg .q { padding: 6px 7px } .game.todo .seg button { padding: 6px 7px } }
+@media (max-width: 360px) { .seg .q { display: none } .games .game.todo .seg { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) } }
+/* the what-if strip under the opening line */
+/* set apart from the white cards by an ink outline and a light grey tint, without adding a colour:
+   the league colours stay the only colour on the page (Huan, Nov 2026; a solid ink box was too heavy) */
+.wibar { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin: 16px 0 0; padding: 12px 16px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--bg)); border: 1.5px solid var(--ink); border-radius: 10px; max-width: 760px }
+.wibar > b { font: 700 18px/1 var(--display) }   /* modest: the answer above stays the boldest thing */
+.wibar > span { flex: 1 1 260px }
+.wibar a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 3px; font-weight: 600 }
+.game .who { min-width: 0 }
+.game .who b { font-weight: 600 }
+.game .tn { white-space: nowrap }
+.score { font-weight: 600; font-size: 13px }
+.score .ab { font-weight: 400; color: var(--muted) }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--sunk) }
+.seg button { font: 500 12px/1 var(--body); color: var(--muted); background: transparent; border: 0; padding: 6px 9px; cursor: pointer; white-space: nowrap }
+.seg button + button { border-left: 1px solid var(--line) }
+/* narrow: an unplayed game's result buttons go under the teams, so two long names never clip */
+/* every game row has the same date column, played or not, so the team names line up (Huan, Nov 2026) */
+/* narrow: the boxes go on their own line, the full width of the row, so they still line up (under the
+   names only, two long names did not fit in equal halves) */
+@media (max-width: 560px) { .games { grid-template-columns: 70px minmax(0, 1fr) auto auto auto auto } .game.todo .who { grid-column: 2 / -1 }
+  .game.todo .seg { margin-left: 6px }
+  .game.todo .seg { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) }
+  /* the two team buttons always split evenly, so the boxes line up; a long name wraps inside its button
+     ("Diamond / Valley 2") rather than being cut */
+  .game.todo .seg button { white-space: normal; line-height: 1.2; padding-left: 6px; padding-right: 6px } .seg .q { padding: 6px } }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface) }
+.seg button:hover:not([aria-pressed="true"]) { color: var(--ink) }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.finishes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 6px }
+/* each place box opens its path card below (Huan, Nov 2026). A button, but not outlined in ink like the
+   what-if buttons: choosing it shows the paths, it does not assume the place. The arrow says where it goes */
+.fin { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--sunk); position: relative;
+  font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer;
+  /* contents from the top: a button centres them by default, so a box with fewer lines sat lower (Huan, Nov 2026) */
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch }
+.fin .go { position: absolute; top: 8px; right: 9px; font: 600 13px/1 var(--body); font-style: normal; color: var(--muted) }
+.fin:hover { border-color: var(--ink) }
+.fin:hover .go { color: var(--ink) }
+.fin:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.fin b { font: 700 24px/1 var(--display); display: block }
+.fin span { font-size: 12px; color: var(--muted) }
+.fin.open { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--surface)) }
+.fin.open span { color: var(--ok) }
+.fin.pct { border-color: var(--warn); border-style: dashed }
+.fin.pct span { color: var(--warn) }
+.fin.closed { opacity: .55 }
+.fin.closed b { text-decoration: line-through; text-decoration-thickness: 2px }
+.ladder { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin-top: 8px }
+@media (max-width: 560px) { .ladder { grid-template-columns: repeat(5, minmax(0, 1fr)) } .finishes { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.lg { border-radius: 6px; padding: 7px 4px 6px; text-align: center; border: 1px solid var(--line); background: var(--sunk); min-width: 0 }
+.lg b { font: 700 15px/1 var(--display); display: block }
+.lg span { font-size: 10.5px; color: var(--muted); display: block; margin-top: 3px }
+.lg.open { background: color-mix(in srgb, var(--lgc) 55%, var(--surface)); border-color: color-mix(in srgb, var(--lgc) 80%, var(--ink)) }
+.lg.open span { color: var(--ink) }
+.lg.closed { opacity: .5 }
+.lg.closed b { text-decoration: line-through }
+.lg.none { opacity: .3 }
+.facts { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none }
+.own { margin-top: 12px }
+.own td:first-child { white-space: nowrap }
+.own caption { caption-side: bottom; text-align: left; font-size: 12px; color: var(--muted); padding-top: 6px }
+/* the grades as the map's chips, as everywhere else, on one line (Huan, Nov 2026: plain text, and on a phone
+   "VJL4 to VJL7" wrapped while the other rows did not) */
+.own td:last-child { white-space: nowrap }
+/* grade ranges as chips wherever they appear (Huan, Nov 2026: the table, the card headings and the seeding
+   line were plain text) */
+.own .range, .card > summary .range, .facts .range { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; white-space: nowrap }
+.card > summary .t .chip { font-size: 11px; padding: 2px 5px }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+.btn { font: 500 13px/1 var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 8px 12px; cursor: pointer }
+.btn:hover:not(:disabled) { border-color: var(--accent) }
+/* "Clear what-ifs": filled ink while what-ifs are on, faded when there is nothing to reset */
+.btn.on { background: var(--ink); color: var(--surface); border-color: var(--ink) }
+.btn:disabled { opacity: .45; cursor: default }
+.pill { font-size: 12px; border-radius: 999px; padding: 2px 9px; border: 1px solid var(--ink); color: var(--ink); font-weight: 600 }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start }
+@media (max-width: 900px) { .cards { grid-template-columns: minmax(0, 1fr); gap: 10px } }
+/* each finish is a card that opens and closes; its one-line summary says where that finish leads */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-width: 0 }
+.card > summary { display: flex; align-items: center; gap: 10px; padding: 12px 16px; flex-wrap: wrap; cursor: pointer; list-style: none }
+.card > summary::-webkit-details-marker { display: none }
+.card > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 4px 0 2px }
+.card[open] > summary { border-bottom: 1px solid var(--line) }
+.card[open] > summary::after { transform: rotate(-135deg); margin-top: 4px }
+.card > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.card > summary .big { font: 800 36px/0.9 var(--display) }
+.card > summary .t { flex: 1; min-width: 0 }
+.card > summary .t div { font-size: 12px; color: var(--muted) }
+.status { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 9px }
+.status.open { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--surface)) }
+.status.pct { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--surface)) }
+.status.closed { color: var(--muted); background: var(--sunk) }
+.xover { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 16px; background: var(--sunk); border-bottom: 1px solid var(--line); flex-wrap: wrap }
+.branch { padding: 12px 16px; border-bottom: 1px solid var(--line) }
+.branch:last-child { border-bottom: 0 }
+.branch h4 { font-size: 18px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap }
+.branch h4 .arrow { color: var(--muted) }
+.branch h4 + .matelist, .branch h4 + .mates { margin-top: 8px }
+.mates { font-size: 12px; color: var(--muted); margin: 2px 0 8px }
+/* who a placeholder could be: the teams that can still take that Phase One place, most likely first
+   (Huan, Nov 2026 idea). Likely names in ink, outside chances muted; "now 3rd" is today's ladder place */
+.cands { font-size: 12px; color: var(--muted); margin-top: 3px; text-wrap: pretty }
+.cands b { color: var(--ink); font-weight: 600 }
+/* PlayHQ links on candidate pools and teams: quiet dotted underlines, no colour of their own */
+a.phq { color: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2px }
+a.phq:hover { text-decoration-style: solid }
+.cands .nw { font-size: 10.5px; color: var(--muted); font-weight: 400; white-space: nowrap }
+/* with names: the same pattern as a Phase Two pool slot (small heading, names, placeholder under them) */
+.xover.named { align-items: flex-start }
+.xover .xo { flex: 1 1 240px; min-width: 0 }
+.xover .xo .mates { margin: 0 0 4px }
+.xover .xo .cands { margin-top: 0 }
+.matelist { list-style: none; margin: 2px 0 10px; padding: 0; display: grid; gap: 6px; font-size: 12.5px }
+.matelist .slot { color: var(--ink) }
+.matelist .cands { margin-top: 1px }
+.places { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.pl { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: start }
+.pl .pbtn { font: 700 16px/1 var(--display); border: 1px solid var(--line); background: var(--sunk); color: var(--ink); border-radius: 6px; padding: 6px 0; cursor: pointer; width: 44px }
+.pl .pbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface) }
+.pl .r1 { font-size: 13px }
+.out { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12.5px; margin-top: 4px }
+.out .rbtn { font: 600 11px/1 var(--body); border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 4px; padding: 4px 6px; cursor: pointer }
+.out .rbtn[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink) }
+.out .then { color: var(--muted) }
+.chip { display: inline-flex; align-items: center; gap: 4px; font: 600 12px/1 var(--body); border-radius: 4px; padding: 3px 6px;
+  background: color-mix(in srgb, var(--lgc) 45%, var(--surface)); border: 1px solid color-mix(in srgb, var(--lgc) 85%, var(--ink)); color: var(--ink); white-space: nowrap }
+.chips { display: inline-flex; gap: 3px; align-items: center }
+.chips.ranked .chip { border-style: dashed }
+.chips.ranked::after { content: "ranked"; font-size: 10.5px; color: var(--muted); margin-left: 2px }
+/* in the answer, the words after the pair say who decides it, so no "ranked" tag; a little gap between chips */
+.answer .chips.ranked { gap: 6px }
+.answer .chips.ranked::after { content: none }
+.off { opacity: .38; filter: grayscale(1) }
+.off .off { opacity: 1; filter: none }
+/* the sample dashed pair in the intro: outlined in ink, so it reads as an example, not a real league */
+.sample { vertical-align: 1px }
+.sample .chip { background: var(--surface); border: 1.5px dashed var(--ink); color: var(--ink) }
+footer { color: var(--muted); font-size: 12px; display: grid; gap: 4px; max-width: 90ch }
+footer a { color: var(--accent); text-underline-offset: 2px }
+footer .src { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line) }
+/* layout pass (Huan, Nov 2026; tried side by side as switches, these kept): */
+/* the likely next opponent under each ladder place */
+.fin .fopp small { color: var(--muted); font-size: 11px }
+.fin .fopp { display: block; font-style: normal; font-size: 12px; line-height: 1.3; color: var(--ink); margin-top: 6px }
+/* team names are the headline, the placeholder a small label under them */
+.cands { font-size: 14px; color: var(--ink) }
+.cands b { font-weight: 700 }
+.matelist { gap: 10px }
+.lbl { font-size: 11.5px; color: var(--muted); margin-top: 1px }
+.lbl .slot { color: var(--muted) }
+/* outside chances behind a small button */
+button.more { font: 500 11px/1 var(--body); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 7px; margin-left: 4px; cursor: pointer; vertical-align: 1px }
+button.more:hover { color: var(--ink); border-color: var(--ink) }
+/* (ink-outlined what-if buttons and a "Who wins?" crossover were tried and dropped: too much, Huan, Nov 2026) */
+@media (prefers-reduced-motion: no-preference) { .card, .branch, .pl, .out, .fin, .lg { transition: opacity .2s, filter .2s } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1 id="title"></h1>
+    <p class="answer" id="answer"></p>
+    <!-- one place that says what-ifs exist and where they are (Huan, Nov 2026: the two hints were
+         buried in separate paragraphs). It sits right under the answer it changes; the links scroll,
+         so they also work inside the WordPress embed -->
+    <div class="wibar">
+      <b>What if?</b>
+      <span>Choose who wins a <a href="#games" data-jump="games">game still to play</a>, or a ladder place or Win / Lose in <a href="#cards" data-jump="cards">every path</a>.</span>
+      <button class="btn on" id="whatif" type="button" hidden>Clear what-ifs</button>
+    </div>
+  </header>
+
+  <section class="band">
+    <div class="panel">
+      <div class="sub"><h2 id="poolTitle">Pool</h2><small id="asof"></small></div>
+      <table id="ladder"></table>
+      <div class="games" id="games"></div>
+      <!-- how many grading stages are left (Huan, Nov 2026). The page covers Phase One so far; when Phase
+           Two support comes, this shortens as stages finish (see the scratch drafts of Nov 2026) -->
+      <p class="tocome" id="tocome">Still to come: Phase One crossover, Phase Two pool, Phase Two crossover rounds 1 and 2.</p>
+    </div>
+    <div class="panel">
+      <div class="sub"><h2>Where it can end up</h2></div>
+      <div class="finishes" id="finishes"></div>
+      <div class="ladder" id="leagues"></div>
+      <ul class="facts" id="facts"></ul>
+      <table class="own" id="own"></table>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <h2 style="flex:1 0 auto">Every path</h2>
+    <button class="btn" id="reset" type="button">Clear what-ifs</button>
+  </section>
+  <!-- the one thing worth a key: what a dashed pair means (Huan, Nov 2026: the legend row is gone) -->
+  <!-- the what-if buttons say Win / Lose (games still to come), as on every game below (Huan, Nov 2026) -->
+  <p class="lede" style="margin:-8px 0 0">Greyed paths are ruled out.
+    A dashed pair such as <span class="chips ranked sample"><span class="chip">VJL5</span><span class="chip">VJL6</span></span> means one of the two: VJBL ranks the remaining teams from those games to decide, and doesn't publish how.</p>
+  <section class="cards" id="cards"></section>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const D = {"name":"Knox B16.6","position":"9C","seeds":"137-152","map":"2027 VJBL Under 16 Boys grading map","mapUrl":"https://www.basketballvictoria.com.au/resources/competition-resources/vjbl","season":"2027 season","teamUrl":"https://www.playhq.com/basketball-victoria/org/knox-raiders-basketball-club/ec7a9d06/victorian-junior-basketball-league-2027/teams/knox-u16-boys-6/e4cd1552","seasonDates":"20 Nov 2026 \u2013 17 Sep 2027","caveats":[],"leagues":[{"id":"VC","name":"Victorian Junior Championship League (VC)","size":20,"seeds":"1-20","color":"#F2D94E"},{"id":"VJL1","name":"Victorian Junior League 1","size":10,"seeds":"21-30","color":"#8FE3EE"},{"id":"VJL2","name":"Victorian Junior League 2","size":10,"seeds":"31-40","color":"#F59AC4"},{"id":"VJL3","name":"Victorian Junior League 3","size":10,"seeds":"41-50","color":"#8EE6A8"},{"id":"VJL4","name":"Victorian Junior League 4","size":20,"seeds":"51-70","color":"#C7A8F0"},{"id":"VJL5","name":"Victorian Junior League 5","size":30,"seeds":"71-100","color":"#F2A08F"},{"id":"VJL6","name":"Victorian Junior League 6","size":30,"seeds":"101-130","color":"#BDEB8F"},{"id":"VJL7","name":"Victorian Junior League 7","size":30,"seeds":"131-160","color":"#7FA6E8"},{"id":"RDL","name":"Victorian Junior League - RDL competitions","size":null,"seeds":"rest","color":"#F5C26B"}],"pool":{"team":"Knox U16 Boys 6","grade":"16 Boys Grading 1 - Pool 9C","teams":["Doncaster U16 Boys 1","Pakenham U16 Boys 4","Hawthorn U16 Boys 4","Knox U16 Boys 6"],"games":[{"round":"Round 1","date":"2026-11-20","home":"Doncaster U16 Boys 1","away":"Pakenham U16 Boys 4","status":"FINAL","hs":26,"as":53},{"round":"Round 1","date":"2026-12-01","home":"Hawthorn U16 Boys 4","away":"Knox U16 Boys 6","status":"UPCOMING","hs":null,"as":null},{"round":"Round 2","date":"2026-11-27","home":"Pakenham U16 Boys 4","away":"Knox U16 Boys 6","status":"FINAL","hs":32,"as":57},{"round":"Round 2","date":"2026-11-27","home":"Doncaster U16 Boys 1","away":"Hawthorn U16 Boys 4","status":"FINAL","hs":61,"as":17},{"round":"Round 3","date":"2026-12-04","home":"Hawthorn U16 Boys 4","away":"Pakenham U16 Boys 4","status":"UPCOMING","hs":null,"as":null},{"round":"Round 3","date":"2026-12-04","home":"Knox U16 Boys 6","away":"Doncaster U16 Boys 1","status":"UPCOMING","hs":null,"as":null}],"ladder":[{"standings":[{"pos":1,"team":"Pakenham U16 Boys 4","P":2,"W":1,"L":1,"D":0,"PTS":4,"pct":102.41,"PF":85,"PA":83},{"pos":2,"team":"Doncaster U16 Boys 1","P":2,"W":1,"L":1,"D":0,"PTS":4,"pct":124.29,"PF":87,"PA":70},{"pos":3,"team":"Knox U16 Boys 6","P":1,"W":1,"L":0,"D":0,"PTS":3,"pct":178.13,"PF":57,"PA":32},{"pos":4,"team":"Hawthorn U16 Boys 4","P":1,"W":0,"L":1,"D":0,"PTS":1,"pct":27.87,"PF":17,"PA":61}]}],"fetched":"2026-12-01"},"finishes":[{"place":1,"tok":"1C P9","leagues":["VJL5","VJL6","VJL7","RDL"],"kind":"game","game":"A1","opp":"4C P7","oppText":"4th of Pool 7C","branches":[{"res":"W","pool":"GG","col":"A","mates":["L-PP","L-RR","W-UU","W-A1"],"matesText":["loser of PP","loser of RR","winner of UU","winner of A1"],"places":[{"place":1,"tok":"1A GG","label":"1st GG-A","game":"22","opp":"4D FF","oppText":"4th of FF-D","outs":[{"res":"W","game":"A9","opp":"L-15","oppText":"loser of 15","win":{"leagues":["VJL5","VJL6"],"ranked":true,"how":"best 20 of the rest of WW-B3 -> VJL5, others -> VJL6"},"lose":{"leagues":["VJL5","VJL6"],"ranked":true,"how":"best 20 of the rest of WW-B3 -> VJL5, others -> VJL6"}},{"res":"L","game":"B7","opp":"W-23","oppText":"winner of 23","win":{"leagues":["VJL6"],"ranked":false,"how":"winners of B4-B7 -> VJL6"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]},{"place":2,"tok":"2A GG","label":"2nd GG-A","game":"23","opp":"3B GG","oppText":"3rd of GG-B","outs":[{"res":"W","game":"B7","opp":"L-22","oppText":"loser of 22","win":{"leagues":["VJL6"],"ranked":false,"how":"winners of B4-B7 -> VJL6"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"B8","opp":"W-30","oppText":"winner of 30","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]},{"place":3,"tok":"3A GG","label":"3rd GG-A","game":"26","opp":"2D GG","oppText":"2nd of GG-D","outs":[{"res":"W","game":"B4","opp":"L-19","oppText":"loser of 19","win":{"leagues":["VJL6"],"ranked":false,"how":"winners of B4-B7 -> VJL6"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"C2","opp":"W-27","oppText":"winner of 27","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]},{"place":4,"tok":"4A GG","label":"4th GG-A","game":"27","opp":"1B HH","oppText":"1st of HH-B","outs":[{"res":"W","game":"C2","opp":"L-26","oppText":"loser of 26","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"C3","opp":"W-34","oppText":"winner of 34","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]}]},{"res":"L","pool":"HH","col":"B","mates":["L-UU","L-A1","W-A4","W-A9"],"matesText":["loser of UU","loser of A1","winner of A4","winner of A9"],"places":[{"place":1,"tok":"1B HH","label":"1st HH-B","game":"27","opp":"4A GG","oppText":"4th of GG-A","outs":[{"res":"W","game":"C2","opp":"L-26","oppText":"loser of 26","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"C3","opp":"W-34","oppText":"winner of 34","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]},{"place":2,"tok":"2B HH","label":"2nd HH-B","game":"32","opp":"3C HH","oppText":"3rd of HH-C","outs":[{"res":"W","game":"C5","opp":"L-29","oppText":"loser of 29","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"C8","opp":"W-37","oppText":"winner of 37","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]},{"place":3,"tok":"3B HH","label":"3rd HH-B","game":"31","opp":"2A HH","oppText":"2nd of HH-A","outs":[{"res":"W","game":"C6","opp":"L-30","oppText":"loser of 30","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"C7","opp":"W-38","oppText":"winner of 38","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]},{"place":4,"tok":"4B HH","label":"4th HH-B","game":"36","opp":"1C II","oppText":"1st of II-C","outs":[{"res":"W","game":"C9","opp":"L-33","oppText":"loser of 33","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"D3","opp":"W-41","oppText":"winner of 41","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]}]}]},{"place":2,"tok":"2C P9","leagues":["VJL6","VJL7","RDL"],"kind":"game","game":"A5","opp":"3C P8","oppText":"3rd of Pool 8C","branches":[{"res":"W","pool":"HH","col":"C","mates":["L-XX","L-ZZ","W-A5","W-A8"],"matesText":["loser of XX","loser of ZZ","winner of A5","winner of A8"],"places":[{"place":1,"tok":"1C HH","label":"1st HH-C","game":"28","opp":"4B GG","oppText":"4th of GG-B","outs":[{"res":"W","game":"C1","opp":"L-25","oppText":"loser of 25","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"C4","opp":"W-33","oppText":"winner of 33","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]},{"place":2,"tok":"2C HH","label":"2nd HH-C","game":"33","opp":"3D HH","oppText":"3rd of HH-D","outs":[{"res":"W","game":"C4","opp":"L-28","oppText":"loser of 28","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"C9","opp":"W-36","oppText":"winner of 36","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]},{"place":3,"tok":"3C HH","label":"3rd HH-C","game":"32","opp":"2B HH","oppText":"2nd of HH-B","outs":[{"res":"W","game":"C5","opp":"L-29","oppText":"loser of 29","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"C8","opp":"W-37","oppText":"winner of 37","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}}]},{"place":4,"tok":"4C HH","label":"4th HH-C","game":"37","opp":"1D II","oppText":"1st of II-D","outs":[{"res":"W","game":"C8","opp":"L-32","oppText":"loser of 32","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"D4","opp":"W-40","oppText":"winner of 40","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]}]},{"res":"L","pool":"II","col":"D","mates":["L-A5","L-A7","W-B5","W-B6"],"matesText":["loser of A5","loser of A7","winner of B5","winner of B6"],"places":[{"place":1,"tok":"1D II","label":"1st II-D","game":"37","opp":"4C HH","oppText":"4th of HH-C","outs":[{"res":"W","game":"C8","opp":"L-32","oppText":"loser of 32","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"D4","opp":"W-40","oppText":"winner of 40","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":2,"tok":"2D II","label":"2nd II-D","game":"42","opp":"3A II","oppText":"3rd of II-A","outs":[{"res":"W","game":"D2","opp":"L-35","oppText":"loser of 35","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"D9","opp":"W-43","oppText":"winner of 43","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":3,"tok":"3D II","label":"3rd II-D","game":"41","opp":"2C II","oppText":"2nd of II-C","outs":[{"res":"W","game":"D3","opp":"L-36","oppText":"loser of 36","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"D8","opp":"W-44","oppText":"winner of 44","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":4,"tok":"4D II","label":"4th II-D","game":"46","opp":"1A JJ","oppText":"1st of JJ-A","outs":[{"res":"W","game":"D6","opp":"L-39","oppText":"loser of 39","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"E4","opp":"W-47","oppText":"winner of 47","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]}]}]},{"place":3,"tok":"3C P9","leagues":["VJL6","VJL7","RDL"],"kind":"game","game":"B4","opp":"2C P10","oppText":"2nd of Pool 10C","branches":[{"res":"W","pool":"II","col":"C","mates":["L-A6","L-A8","W-B4","W-B7"],"matesText":["loser of A6","loser of A8","winner of B4","winner of B7"],"places":[{"place":1,"tok":"1C II","label":"1st II-C","game":"36","opp":"4B HH","oppText":"4th of HH-B","outs":[{"res":"W","game":"C9","opp":"L-33","oppText":"loser of 33","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"D3","opp":"W-41","oppText":"winner of 41","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":2,"tok":"2C II","label":"2nd II-C","game":"41","opp":"3D II","oppText":"3rd of II-D","outs":[{"res":"W","game":"D3","opp":"L-36","oppText":"loser of 36","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"D8","opp":"W-44","oppText":"winner of 44","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":3,"tok":"3C II","label":"3rd II-C","game":"40","opp":"2B II","oppText":"2nd of II-B","outs":[{"res":"W","game":"D4","opp":"L-37","oppText":"loser of 37","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"D7","opp":"W-45","oppText":"winner of 45","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":4,"tok":"4C II","label":"4th II-C","game":"45","opp":"1D JJ","oppText":"1st of JJ-D","outs":[{"res":"W","game":"D7","opp":"L-40","oppText":"loser of 40","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"E3","opp":"W-48","oppText":"winner of 48","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]}]},{"res":"L","pool":"JJ","col":"D","mates":["L-B4","L-B6","W-C4","W-C5"],"matesText":["loser of B4","loser of B6","winner of C4","winner of C5"],"places":[{"place":1,"tok":"1D JJ","label":"1st JJ-D","game":"45","opp":"4C II","oppText":"4th of II-C","outs":[{"res":"W","game":"D7","opp":"L-40","oppText":"loser of 40","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"E3","opp":"W-48","oppText":"winner of 48","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":2,"tok":"2D JJ","label":"2nd JJ-D","game":"50","opp":"3A JJ","oppText":"3rd of JJ-A","outs":[{"res":"W","game":"E1","opp":"L-43","oppText":"loser of 43","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"E8","opp":"W-51","oppText":"winner of 51","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":3,"tok":"3D JJ","label":"3rd JJ-D","game":"49","opp":"2C JJ","oppText":"2nd of JJ-C","outs":[{"res":"W","game":"E2","opp":"L-44","oppText":"loser of 44","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"E7","opp":"W-52","oppText":"winner of 52","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":4,"tok":"4D JJ","label":"4th JJ-D","game":"54","opp":"1A KK","oppText":"1st of KK-A","outs":[{"res":"W","game":"E5","opp":"L-47","oppText":"loser of 47","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","leaf":{"leagues":["RDL"],"ranked":false,"how":"L-54 plays no Rnd 2 game -> RDL"}}]}]}]},{"place":4,"tok":"4C P9","leagues":["VJL6","VJL7","RDL"],"kind":"game","game":"B8","opp":"1C P11","oppText":"1st of Pool 11C","branches":[{"res":"W","pool":"II","col":"B","mates":["L-A3","L-A9","W-B3","W-B8"],"matesText":["loser of A3","loser of A9","winner of B3","winner of B8"],"places":[{"place":1,"tok":"1B II","label":"1st II-B","game":"35","opp":"4A HH","oppText":"4th of HH-A","outs":[{"res":"W","game":"D1","opp":"L-34","oppText":"loser of 34","win":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"},"lose":{"leagues":["VJL6","VJL7"],"ranked":true,"how":"best 18 of the rest of B4-D1 -> VJL6, others -> VJL7"}},{"res":"L","game":"D2","opp":"W-42","oppText":"winner of 42","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":2,"tok":"2B II","label":"2nd II-B","game":"40","opp":"3C II","oppText":"3rd of II-C","outs":[{"res":"W","game":"D4","opp":"L-37","oppText":"loser of 37","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"D7","opp":"W-45","oppText":"winner of 45","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":3,"tok":"3B II","label":"3rd II-B","game":"39","opp":"2A II","oppText":"2nd of II-A","outs":[{"res":"W","game":"D5","opp":"L-38","oppText":"loser of 38","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"D6","opp":"W-46","oppText":"winner of 46","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":4,"tok":"4B II","label":"4th II-B","game":"44","opp":"1C JJ","oppText":"1st of JJ-C","outs":[{"res":"W","game":"D8","opp":"L-41","oppText":"loser of 41","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"E2","opp":"W-49","oppText":"winner of 49","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]}]},{"res":"L","pool":"JJ","col":"B","mates":["L-B2","L-B8","W-C2","W-C7"],"matesText":["loser of B2","loser of B8","winner of C2","winner of C7"],"places":[{"place":1,"tok":"1B JJ","label":"1st JJ-B","game":"43","opp":"4A II","oppText":"4th of II-A","outs":[{"res":"W","game":"D9","opp":"L-42","oppText":"loser of 42","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"E1","opp":"W-50","oppText":"winner of 50","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":2,"tok":"2B JJ","label":"2nd JJ-B","game":"48","opp":"3C JJ","oppText":"3rd of JJ-C","outs":[{"res":"W","game":"E3","opp":"L-45","oppText":"loser of 45","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"E6","opp":"W-53","oppText":"winner of 53","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":3,"tok":"3B JJ","label":"3rd JJ-B","game":"47","opp":"2A JJ","oppText":"2nd of JJ-A","outs":[{"res":"W","game":"E4","opp":"L-46","oppText":"loser of 46","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","game":"E5","opp":"W-54","oppText":"winner of 54","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}}]},{"place":4,"tok":"4B JJ","label":"4th JJ-B","game":"52","opp":"1C KK","oppText":"1st of KK-C","outs":[{"res":"W","game":"E7","opp":"L-49","oppText":"loser of 49","win":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"},"lose":{"leagues":["VJL7","RDL"],"ranked":true,"how":"best 20 of the rest of D2-E8 -> VJL7, others -> RDL"}},{"res":"L","leaf":{"leagues":["RDL"],"ranked":false,"how":"L-52 plays no Rnd 2 game -> RDL"}}]}]}]}],"phq":{"grade":"https://www.playhq.com/basketball-victoria/org/victorian-junior-basketball-league-vjbl/victorian-junior-basketball-league-2027/","team":"https://www.playhq.com/basketball-victoria/org/victorian-junior-basketball-league-vjbl/08f42de2/victorian-junior-basketball-league-2027/teams/"},"who":{"1A P10":{"c":[{"t":"Eltham U16 Boys 7","s":0.824,"now":2,"i":"71c8abfc"},{"t":"Whittlesea U16 Boys 4","s":0.157,"now":1,"i":"e69d57c7"},{"t":"Ringwood U16 Boys 5","s":0.019,"now":3,"i":"d3d71182"}],"g":"346c91a4","gn":"16 Boys Grading 1 - Pool 10A","played":4,"games":6},"1A P11":{"c":[{"t":"Doncaster U16 Boys 2","s":1.0,"now":1,"i":"5c77309a"}],"g":"0ba66f7b","gn":"16 Boys Grading 1 - Pool 11A","played":4,"games":6},"1A P12":{"c":[{"t":"Western Port U16 Boys 4","s":0.987,"now":1,"i":"93a08e95"},{"t":"Waverley U16 Boys 6","s":0.013,"now":3,"i":"f596d07f"},{"t":"Dandenong U16 Boys 8","s":0.0,"now":2,"i":"03400077"}],"g":"dda3b874","gn":"16 Boys Grading 1 - Pool 12A","played":4,"games":6},"1B P10":{"c":[{"t":"Waverley U16 Boys 4","s":0.994,"now":1,"i":"7a53f170"},{"t":"Warragul U16 Boys 1","s":0.006,"now":3,"i":"75750087"},{"t":"Bulleen U16 Boys 4","s":0.0,"now":2,"i":"30f5b2f1"}],"g":"5f16804b","gn":"16 Boys Grading 1 - Pool 10B","played":4,"games":6},"1B P11":{"c":[{"t":"Chelsea U16 Boys 3","s":0.806,"now":2,"i":"413ffab8"},{"t":"Pakenham U16 Boys 5","s":0.194,"now":3,"i":"78ef4ed1"}],"g":"ed1fa6b5","gn":"16 Boys Grading 1 - Pool 11B","played":3,"games":7},"1B P8":{"c":[{"t":"Darebin U16 Boys 2","s":1.0,"now":1,"i":"093333a3"}],"g":"4d7f9e86","gn":"16 Boys Grading 1 - Pool 8B","played":4,"games":6},"1B P9":{"c":[{"t":"Craigieburn U16 Boys 3","s":0.841,"now":1,"i":"1cef35e7"},{"t":"Whittlesea U16 Boys 3","s":0.141,"now":2,"i":"8189b566"},{"t":"Wangaratta U16 Boys 2","s":0.018,"now":4,"i":"47791db3"}],"g":"489807bf","gn":"16 Boys Grading 1 - Pool 9B","played":2,"games":6},"1C P10":{"c":[{"t":"Geelong United U16 Boys 4","s":0.99,"now":1,"i":"e7c2570a"},{"t":"Altona U16 Boys 5","s":0.01,"now":3,"i":"e714c458"},{"t":"Geelong United U16 Boys 5","s":0.0,"now":2,"i":"467b3bdb"}],"g":"ecd91f68","gn":"16 Boys Grading 1 - Pool 10C","played":4,"games":6},"1C P11":{"c":[{"t":"Western Port U16 Boys 3","s":0.795,"now":3,"i":"4e7201a3"},{"t":"Knox U16 Boys 7","s":0.115,"now":2,"i":"aa4714d8"},{"t":"Casey U16 Boys 7","s":0.065,"now":1,"i":"96ae79a8"},{"t":"Southern Peninsula U16 Boys 3","s":0.025,"now":4,"i":"541a8c80"}],"g":"cd0f867c","gn":"16 Boys Grading 1 - Pool 11C","played":3,"games":6},"1C P12":{"c":[{"t":"Dandenong U16 Boys 7","s":0.899,"now":1,"i":"bfcd2655"},{"t":"Bulleen U16 Boys 5","s":0.101,"now":2,"i":"8748fdde"}],"g":"afb648c1","gn":"16 Boys Grading 1 - Pool 12C","played":4,"games":6},"1C P9":{"c":[{"t":"Doncaster U16 Boys 1","s":0.022,"now":2,"i":"02dba867"},{"t":"Pakenham U16 Boys 4","s":0.009,"now":1,"i":"bbdb2e9c"},{"t":"Hawthorn U16 Boys 4","s":0.0,"now":4,"i":"8958a02c"}],"g":"3d0c33fe","gn":"16 Boys Grading 1 - Pool 9C","played":3,"games":6},"2A P10":{"c":[{"t":"Ringwood U16 Boys 5","s":0.941,"now":3,"i":"d3d71182"},{"t":"Whittlesea U16 Boys 4","s":0.051,"now":1,"i":"e69d57c7"},{"t":"Blackburn U16 Boys 3","s":0.006,"now":4,"i":"e8166b24"},{"t":"Eltham U16 Boys 7","s":0.001,"now":2,"i":"71c8abfc"}],"g":"346c91a4","gn":"16 Boys Grading 1 - Pool 10A","played":4,"games":6},"2A P8":{"c":[{"t":"Dandenong U16 Boys 6","s":0.453,"now":3,"i":"5a4e20c2"},{"t":"Sandringham U16 Boys 5","s":0.438,"now":2,"i":"f712a83b"},{"t":"Ringwood U16 Boys 4","s":0.108,"now":1,"i":"6b5c758d"},{"t":"Kilsyth U16 Boys 5","s":0.0,"now":4,"i":"06887f9e"}],"g":"f508a98d","gn":"16 Boys Grading 1 - Pool 8A","played":4,"games":6},"2A P9":{"c":[{"t":"Sunbury U16 Boys 3","s":0.485,"now":3,"i":"b305c991"},{"t":"Ballarat U16 Boys 3","s":0.395,"now":2,"i":"762fd600"},{"t":"Wyndham U16 Boys 5","s":0.12,"now":1,"i":"50d884a9"},{"t":"Altona U16 Boys 4","s":0.0,"now":4,"i":"20b4a5b7"}],"g":"653595f1","gn":"16 Boys Grading 1 - Pool 9A","played":4,"games":6},"2B P10":{"c":[{"t":"Bulleen U16 Boys 4","s":0.826,"now":2,"i":"30f5b2f1"},{"t":"Warragul U16 Boys 1","s":0.168,"now":3,"i":"75750087"},{"t":"Waverley U16 Boys 4","s":0.006,"now":1,"i":"7a53f170"},{"t":"Frankston U16 Boys 6","s":0.0,"now":4,"i":"74f3b3d3"}],"g":"5f16804b","gn":"16 Boys Grading 1 - Pool 10B","played":4,"games":6},"2B P11":{"c":[{"t":"Pakenham U16 Boys 5","s":0.629,"now":3,"i":"78ef4ed1"},{"t":"Chelsea U16 Boys 3","s":0.19,"now":2,"i":"413ffab8"},{"t":"Sherbrooke U16 Boys 2","s":0.181,"now":1,"i":"6cf35933"}],"g":"ed1fa6b5","gn":"16 Boys Grading 1 - Pool 11B","played":3,"games":7},"2B P9":{"c":[{"t":"Whittlesea U16 Boys 3","s":0.674,"now":2,"i":"8189b566"},{"t":"Wangaratta U16 Boys 2","s":0.18,"now":4,"i":"47791db3"},{"t":"Craigieburn U16 Boys 3","s":0.146,"now":1,"i":"1cef35e7"},{"t":"Diamond Valley U16 Boys 5","s":0.0,"now":3,"i":"813f86b5"}],"g":"489807bf","gn":"16 Boys Grading 1 - Pool 9B","played":2,"games":6},"2C P10":{"c":[{"t":"Geelong United U16 Boys 5","s":0.763,"now":2,"i":"467b3bdb"},{"t":"Altona U16 Boys 5","s":0.228,"now":3,"i":"e714c458"},{"t":"Geelong United U16 Boys 4","s":0.01,"now":1,"i":"e7c2570a"},{"t":"Bellarine U16 Boys 3","s":0.0,"now":4,"i":"3b4c0f9a"}],"g":"ecd91f68","gn":"16 Boys Grading 1 - Pool 10C","played":4,"games":6},"2C P9":{"c":[{"t":"Pakenham U16 Boys 4","s":0.669,"now":1,"i":"bbdb2e9c"},{"t":"Doncaster U16 Boys 1","s":0.308,"now":2,"i":"02dba867"},{"t":"Hawthorn U16 Boys 4","s":0.001,"now":4,"i":"8958a02c"}],"g":"3d0c33fe","gn":"16 Boys Grading 1 - Pool 9C","played":3,"games":6},"2D P10":{"c":[{"t":"Collingwood U16 Boys 2","s":0.668,"now":2,"i":"bd65e41e"},{"t":"Camberwell U16 Boys 6","s":0.332,"now":1,"i":"dc633c9b"}],"g":"d5c217e5","gn":"16 Boys Grading 1 - Pool 10D","played":4,"games":6},"2D P11":{"c":[{"t":"Westgate U16 Boys 4","s":0.879,"now":2,"i":"f3511590"},{"t":"Wyndham U16 Boys 6","s":0.121,"now":1,"i":"81404f60"}],"g":"da5b991c","gn":"16 Boys Grading 1 - Pool 11D","played":4,"games":6},"2D P7":{"c":[{"t":"Craigieburn U16 Boys 2","s":0.668,"now":2,"i":"41a73a3b"},{"t":"Whittlesea U16 Boys 2","s":0.332,"now":3,"i":"ac68d520"}],"g":"129b2193","gn":"16 Boys Grading 1 - Pool 7D","played":4,"games":6},"2D P8":{"c":[{"t":"Westgate U16 Boys 3","s":0.728,"now":2,"i":"a78201cd"},{"t":"Wyndham U16 Boys 4","s":0.272,"now":1,"i":"34d6e115"}],"g":"508c9e5c","gn":"16 Boys Grading 1 - Pool 8D","played":4,"games":6},"2D P9":{"c":[{"t":"Southern Peninsula U16 Boys 2","s":0.561,"now":2,"i":"9b1fd1be"},{"t":"Casey U16 Boys 6","s":0.439,"now":1,"i":"f1d19e44"}],"g":"a2aab48b","gn":"16 Boys Grading 1 - Pool 9D","played":4,"games":6},"3A P7":{"c":[{"t":"McKinnon U16 Boys 3","s":0.481,"now":2,"i":"38d4221e"},{"t":"Waverley U16 Boys 3","s":0.335,"now":3,"i":"02cc461a"},{"t":"Nunawading U16 Boys 5","s":0.184,"now":4,"i":"7fb0ab2e"},{"t":"Bulleen U16 Boys 3","s":0.0,"now":1,"i":"eba617ab"}],"g":"2113b562","gn":"16 Boys Grading 1 - Pool 7A","played":4,"games":6},"3A P8":{"c":[{"t":"Sandringham U16 Boys 5","s":0.457,"now":2,"i":"f712a83b"},{"t":"Dandenong U16 Boys 6","s":0.438,"now":3,"i":"5a4e20c2"},{"t":"Kilsyth U16 Boys 5","s":0.105,"now":4,"i":"06887f9e"},{"t":"Ringwood U16 Boys 4","s":0.0,"now":1,"i":"6b5c758d"}],"g":"f508a98d","gn":"16 Boys Grading 1 - Pool 8A","played":4,"games":6},"3A P9":{"c":[{"t":"Ballarat U16 Boys 3","s":0.48,"now":2,"i":"762fd600"},{"t":"Sunbury U16 Boys 3","s":0.395,"now":3,"i":"b305c991"},{"t":"Altona U16 Boys 4","s":0.125,"now":4,"i":"20b4a5b7"},{"t":"Wyndham U16 Boys 5","s":0.0,"now":1,"i":"50d884a9"}],"g":"653595f1","gn":"16 Boys Grading 1 - Pool 9A","played":4,"games":6},"3B P10":{"c":[{"t":"Warragul U16 Boys 1","s":0.826,"now":3,"i":"75750087"},{"t":"Bulleen U16 Boys 4","s":0.166,"now":2,"i":"30f5b2f1"},{"t":"Frankston U16 Boys 6","s":0.008,"now":4,"i":"74f3b3d3"},{"t":"Waverley U16 Boys 4","s":0.0,"now":1,"i":"7a53f170"}],"g":"5f16804b","gn":"16 Boys Grading 1 - Pool 10B","played":4,"games":6},"3B P8":{"c":[{"t":"Coburg U16 Boys 3","s":0.703,"now":3,"i":"4d63b9ae"},{"t":"Broadmeadows U16 Boys 4","s":0.297,"now":2,"i":"da56a490"}],"g":"4d7f9e86","gn":"16 Boys Grading 1 - Pool 8B","played":4,"games":6},"3B P9":{"c":[{"t":"Wangaratta U16 Boys 2","s":0.743,"now":4,"i":"47791db3"},{"t":"Whittlesea U16 Boys 3","s":0.185,"now":2,"i":"8189b566"},{"t":"Diamond Valley U16 Boys 5","s":0.059,"now":3,"i":"813f86b5"},{"t":"Craigieburn U16 Boys 3","s":0.013,"now":1,"i":"1cef35e7"}],"g":"489807bf","gn":"16 Boys Grading 1 - Pool 9B","played":2,"games":6},"3C P8":{"c":[{"t":"McKinnon U16 Boys 4","s":0.855,"now":3,"i":"2d51014b"},{"t":"Knox U16 Boys 5","s":0.145,"now":4,"i":"45ff6605"}],"g":"7a13327b","gn":"16 Boys Grading 1 - Pool 8C","played":4,"games":6},"3C P9":{"c":[{"t":"Doncaster U16 Boys 1","s":0.669,"now":2,"i":"02dba867"},{"t":"Pakenham U16 Boys 4","s":0.305,"now":1,"i":"bbdb2e9c"},{"t":"Hawthorn U16 Boys 4","s":0.021,"now":4,"i":"8958a02c"}],"g":"3d0c33fe","gn":"16 Boys Grading 1 - Pool 9C","played":3,"games":6},"3D P10":{"c":[{"t":"Darebin U16 Boys 3","s":0.913,"now":3,"i":"2dbac451"},{"t":"Melbourne U16 Boys 4","s":0.087,"now":4,"i":"e056f115"}],"g":"d5c217e5","gn":"16 Boys Grading 1 - Pool 10D","played":4,"games":6},"3D P6":{"c":[{"t":"Wyndham U16 Boys 2","s":0.458,"now":3,"i":"63b8cbb1"},{"t":"Keilor U16 Boys 4","s":0.431,"now":2,"i":"911385db"},{"t":"Wyndham U16 Boys 3","s":0.111,"now":4,"i":"c29b34f3"},{"t":"Melton U16 Boys 2","s":0.0,"now":1,"i":"aeab4b6c"}],"g":"0c1c695d","gn":"16 Boys Grading 1 - Pool 6D","played":4,"games":6},"3D P7":{"c":[{"t":"Whittlesea U16 Boys 2","s":0.668,"now":3,"i":"ac68d520"},{"t":"Craigieburn U16 Boys 2","s":0.332,"now":2,"i":"41a73a3b"}],"g":"129b2193","gn":"16 Boys Grading 1 - Pool 7D","played":4,"games":6},"3D P8":{"c":[{"t":"Altona U16 Boys 3","s":0.62,"now":3,"i":"82898b10"},{"t":"Surfcoast U16 Boys 2","s":0.38,"now":4,"i":"a93023b8"}],"g":"508c9e5c","gn":"16 Boys Grading 1 - Pool 8D","played":4,"games":6},"3D P9":{"c":[{"t":"Chelsea U16 Boys 2","s":0.601,"now":3,"i":"e9c9008b"},{"t":"Mornington U16 Boys 3","s":0.399,"now":4,"i":"53a71c74"}],"g":"a2aab48b","gn":"16 Boys Grading 1 - Pool 9D","played":4,"games":6},"4A P10":{"c":[{"t":"Blackburn U16 Boys 3","s":0.96,"now":4,"i":"e8166b24"},{"t":"Ringwood U16 Boys 5","s":0.04,"now":3,"i":"d3d71182"},{"t":"Eltham U16 Boys 7","s":0.0,"now":2,"i":"71c8abfc"}],"g":"346c91a4","gn":"16 Boys Grading 1 - Pool 10A","played":4,"games":6},"4A P8":{"c":[{"t":"Kilsyth U16 Boys 5","s":0.895,"now":4,"i":"06887f9e"},{"t":"Sandringham U16 Boys 5","s":0.105,"now":2,"i":"f712a83b"},{"t":"Dandenong U16 Boys 6","s":0.0,"now":3,"i":"5a4e20c2"}],"g":"f508a98d","gn":"16 Boys Grading 1 - Pool 8A","played":4,"games":6},"4A P9":{"c":[{"t":"Altona U16 Boys 4","s":0.875,"now":4,"i":"20b4a5b7"},{"t":"Ballarat U16 Boys 3","s":0.125,"now":2,"i":"762fd600"},{"t":"Sunbury U16 Boys 3","s":0.0,"now":3,"i":"b305c991"}],"g":"653595f1","gn":"16 Boys Grading 1 - Pool 9A","played":4,"games":6},"4B P6":{"c":[{"t":"Frankston U16 Boys 5","s":1.0,"now":4,"i":"32c1699a"}],"g":"3b9834a7","gn":"16 Boys Grading 1 - Pool 6B","played":4,"games":6},"4B P7":{"c":[{"t":"Blackburn U16 Boys 2","s":0.62,"now":4,"i":"f1133ded"},{"t":"Dandenong U16 Boys 5","s":0.38,"now":3,"i":"21310bbf"}],"g":"1de7afba","gn":"16 Boys Grading 1 - Pool 7B","played":4,"games":6},"4B P8":{"c":[{"t":"Eltham U16 Boys 6","s":1.0,"now":4,"i":"25f57ec7"}],"g":"4d7f9e86","gn":"16 Boys Grading 1 - Pool 8B","played":4,"games":6},"4B P9":{"c":[{"t":"Diamond Valley U16 Boys 5","s":0.941,"now":3,"i":"813f86b5"},{"t":"Wangaratta U16 Boys 2","s":0.059,"now":4,"i":"47791db3"},{"t":"Whittlesea U16 Boys 3","s":0.0,"now":2,"i":"8189b566"},{"t":"Craigieburn U16 Boys 3","s":0.0,"now":1,"i":"1cef35e7"}],"g":"489807bf","gn":"16 Boys Grading 1 - Pool 9B","played":2,"games":6},"4C P10":{"c":[{"t":"Bellarine U16 Boys 3","s":0.994,"now":4,"i":"3b4c0f9a"},{"t":"Geelong United U16 Boys 5","s":0.006,"now":2,"i":"467b3bdb"},{"t":"Altona U16 Boys 5","s":0.0,"now":3,"i":"e714c458"}],"g":"ecd91f68","gn":"16 Boys Grading 1 - Pool 10C","played":4,"games":6},"4C P7":{"c":[{"t":"Bellarine U16 Boys 2","s":0.571,"now":3,"i":"b9f9c3ce"},{"t":"Bacchus Marsh U16 Boys 2","s":0.429,"now":4,"i":"9fb6334e"}],"g":"1f00add4","gn":"16 Boys Grading 1 - Pool 7C","played":4,"games":6},"4C P8":{"c":[{"t":"Knox U16 Boys 5","s":0.855,"now":4,"i":"45ff6605"},{"t":"McKinnon U16 Boys 4","s":0.145,"now":3,"i":"2d51014b"}],"g":"7a13327b","gn":"16 Boys Grading 1 - Pool 8C","played":4,"games":6},"4C P9":{"c":[{"t":"Hawthorn U16 Boys 4","s":0.978,"now":4,"i":"8958a02c"},{"t":"Pakenham U16 Boys 4","s":0.017,"now":1,"i":"bbdb2e9c"},{"t":"Doncaster U16 Boys 1","s":0.001,"now":2,"i":"02dba867"}],"g":"3d0c33fe","gn":"16 Boys Grading 1 - Pool 9C","played":3,"games":6}},"p1games":{"PP":["3D P6","2D P7"],"RR":["4B P6","1B P8"],"UU":["3A P7","2A P8"],"A1":["4C P7","1C P9"],"A4":["3B P8","2B P9"],"A9":["4C P8","1C P10"],"XX":["3D P7","2D P8"],"ZZ":["4B P7","1B P9"],"A5":["3C P8","2C P9"],"A8":["4B P8","1B P10"],"A7":["4A P8","1A P10"],"B5":["3D P9","2D P10"],"B6":["4A P9","1A P11"],"A6":["3D P8","2D P9"],"B4":["3C P9","2C P10"],"B7":["4B P9","1B P11"],"C4":["3D P10","2D P11"],"C5":["4A P10","1A P12"],"A3":["3A P8","2A P9"],"B3":["3B P9","2B P10"],"B8":["4C P9","1C P11"],"B2":["3A P9","2A P10"],"C2":["3B P10","2B P11"],"C7":["4C P10","1C P12"]},"own":{"g":"3d0c33fe","gn":"16 Boys Grading 1 - Pool 9C","ids":{"Doncaster U16 Boys 1":"02dba867","Pakenham U16 Boys 4":"bbdb2e9c","Hawthorn U16 Boys 4":"8958a02c","Knox U16 Boys 6":"e4cd1552"}}};
+const ORD = n => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th';
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const fmtDate = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || ''); if (!m) return ''; const d = new Date(+m[1], +m[2] - 1, +m[3]); return `${DOW[d.getDay()]} ${+m[3]} ${MON[+m[2] - 1]}`; };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// 'Bulleen U14 Boys 2' -> 'Bulleen 2': the team number says which of the club's teams it is
+const short = t => (t || '').trim().replace(/\s+U\d+\s+(Boys|Girls)\s+(\d+)$/i, ' $2');
+const hum = tok => {
+  let m = /^(\d)([A-F]) P(\d+)$/.exec(tok); if (m) return `${ORD(+m[1])} of Pool ${m[3]}${m[2]}`;
+  m = /^(\d)([A-D]) ([A-Z]{2})$/.exec(tok); if (m) return `${ORD(+m[1])} of ${m[3]}-${m[2]}`;
+  m = /^([WL])-(\w+)$/.exec(tok); if (m) return `${m[1] === 'W' ? 'winner' : 'loser'} of <code>${esc(m[2])}</code>`;
+  return esc(tok);
+};
+const LG = Object.fromEntries(D.leagues.map((l, i) => [l.id, { ...l, i }]));
+const me = D.pool.team;
+const games = (D.pool.games || []).filter(g => g.home && g.away);
+const teams = [...new Set([...(D.pool.teams || []), me])].filter(Boolean);
+// over: a score, or abandoned (PlayHQ's ladder counts it played, 0 points each; Huan, Nov 2026)
+const isAbandoned = g => /ABANDON/.test(g.status || '');
+const isPlayed = g => (g.hs != null && g.as != null) || isAbandoned(g);
+const KEY = 'grading-whatif-' + D.position + '-' + (D.pool.fetched || '');
+// S.f: which Phase One place each choice inside a path card belongs to ("act|key" -> place)
+// S.r2: a round 2 result chosen under a round 1 result (key: round 1 key + its result)
+let S = { pool: {}, p1: {}, p2: {}, r1: {}, r2: {}, f: {} };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.pool) S = { f: {}, r2: {}, ...s }; } catch (e) {}
+// a choice inside a path card assumes the team finishes in that Phase One place, so the other places'
+// paths drop out of the answer (Huan, Nov 2026: 1st, Lose, 1st in FF left VJL5 / VJL6 in the card but
+// the answer still said "VJL5 to RDL", counting the 2nd-4th cards too)
+const assumedPlaces = () => new Set(Object.values(S.f || {}));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+// ---- pool ranking (same rules as scripts/pool_outcomes.py) ----
+// a result is [winner, loser], or [home, away, 'D'] for a draw: 2 points each, as on PlayHQ's ladder
+// (Huan, Nov 2026: draws were counted as away wins). `ts` is for check_pages.py's test of this function
+// [winner, loser]: 3 and 1; [home, away, 'D'] a draw: 2 each; [home, away, 'X'] abandoned: 0 each
+const addPts = (p, r) => { if (r[2] === 'D') { p[r[0]] += 2; p[r[1]] += 2; } else if (!r[2]) { p[r[0]] += 3; p[r[1]] += 1; } };
+function rank(res, ts) {
+  const tms = ts || teams;
+  const pts = {}; tms.forEach(t => pts[t] = 0);
+  res.forEach(r => addPts(pts, r));
+  const mini = group => { const g = new Set(group), mp = {}; group.forEach(t => mp[t] = 0);
+    res.forEach(r => { if (g.has(r[0]) && g.has(r[1])) addPts(mp, r); }); return mp; };
+  const desc = arr => [...new Set(arr)].sort((a, b) => b - a);
+  const out = {}; let pos = 1;
+  for (const p of desc(tms.map(t => pts[t]))) {
+    const tied = tms.filter(t => pts[t] === p);
+    if (tied.length === 1) out[tied[0]] = [pos, pos];
+    else {
+      const mp = mini(tied); let sub = pos;
+      for (const q of desc(tied.map(t => mp[t]))) {
+        const grp = tied.filter(t => mp[t] === q);
+        if (grp.length === 1) out[grp[0]] = [sub, sub];
+        else if (grp.length === tied.length) grp.forEach(t => out[t] = [sub, sub + grp.length - 1]);
+        else { const mp2 = mini(grp); let s2 = sub;
+          for (const r of desc(grp.map(t => mp2[t]))) { const g2 = grp.filter(t => mp2[t] === r); g2.forEach(t => out[t] = [s2, s2 + g2.length - 1]); s2 += g2.length; } }
+        sub += grp.length;
+      }
+    }
+    pos += tied.length;
+  }
+  return out;
+}
+const winLose = (g, homeWins) => homeWins ? [g.home, g.away] : [g.away, g.home];
+const DRAW_MAX = 10;   // games left up to which draws are tried too (same as pool_outcomes.DRAW_MAX)
+function analyse() {
+  const fixed = [], open = [];
+  games.forEach((g, i) => {
+    if (isPlayed(g)) fixed.push(isAbandoned(g) ? [g.home, g.away, 'X'] : g.hs === g.as ? [g.home, g.away, 'D'] : winLose(g, g.hs > g.as));
+    else if (S.pool[i]) fixed.push(S.pool[i] === 'D' ? [g.home, g.away, 'D'] : winLose(g, S.pool[i] === 'H'));   // a Draw what-if: 2 points each
+    else open.push(i);
+  });
+  // every result of the games left, draws included (2 points each; Huan, Nov 2026: a draw can open a place
+  // that wins and losses alone can't). Win / lose only when more than 10 games are left (a 13-team ladder),
+  // where three results a game would be too many to try
+  const certain = new Set(), pct = new Set(), byOwn = {}, K = open.length <= DRAW_MAX ? 3 : 2;
+  for (let m = 0; m < K ** open.length; m++) {
+    let x = m; const res = fixed.slice(), own = [];
+    open.forEach(i => { const g = games[i], o = x % K; x = (x - o) / K;
+      const r = o === 2 ? [g.home, g.away, 'D'] : winLose(g, o === 1); res.push(r);
+      if (g.home === me || g.away === me) own.push(o === 2 ? 'D' : r[0] === me ? 'W' : 'L'); });
+    const [lo, hi] = rank(res)[me];
+    const k = own.join('-');
+    byOwn[k] = byOwn[k] || new Set();
+    for (let p = lo; p <= hi; p++) { (lo === hi ? certain : pct).add(p); byOwn[k].add(p); }
+  }
+  const possible = new Set([...certain, ...pct]);
+  const pctOnly = new Set([...pct].filter(p => !certain.has(p)));
+  return { possible, pctOnly, byOwn, open, ownGames: open.filter(i => games[i].home === me || games[i].away === me) };
+}
+
+// ---- path tree ----
+const finStatus = (A, p) => A.possible.has(p) ? (A.pctOnly.has(p) ? 'pct' : 'open') : 'closed';
+function walk(A, fn, ignoreFinish) {
+  const assumed = assumedPlaces();
+  for (const f of D.finishes) {
+    const fOn = ignoreFinish || (finStatus(A, f.place) !== 'closed' && (!assumed.size || assumed.has(f.place)));
+    if (f.leaf) { fn(f, f.leaf, fOn); continue; }
+    for (const b of f.branches || []) {
+      const bOn = fOn && (!b.res || !S.p1[f.place] || S.p1[f.place] === b.res);
+      if (b.leaf) { fn(f, b.leaf, bOn); continue; }
+      const bk = f.place + (b.res || '');
+      for (const pl of b.places) {
+        const pOn = bOn && (!S.p2[bk] || S.p2[bk] === pl.place);
+        if (pl.leaf) { fn(f, pl.leaf, pOn); continue; }
+        for (const o of pl.outs) {
+          const oOn = pOn && (!S.r1[bk + pl.place] || S.r1[bk + pl.place] === o.res);
+          if (o.leaf) { fn(f, o.leaf, oOn); continue; }
+          const r2 = S.r2[bk + pl.place + o.res];   // a round 2 what-if (Huan, Nov 2026)
+          fn(f, o.win, oOn && r2 !== 'L'); fn(f, o.lose, oOn && r2 !== 'W');
+        }
+      }
+    }
+  }
+}
+const sortL = ls => [...new Set(ls)].sort((a, b) => LG[a].i - LG[b].i);
+function leaguesFor(A, places) {
+  const ls = []; walk(A, (f, lf, on) => { if (on && places.has(f.place)) ls.push(...lf.leagues); }, true); return sortL(ls);
+}
+const chip = id => `<span class="chip" style="--lgc:${LG[id]?.color || '#ccc'}">${esc(id)}</span>`;
+const chips = lf => `<span class="chips${lf.leagues.length > 1 ? ' ranked' : ''}" title="${esc(lf.how)}">${lf.leagues.map(chip).join('')}</span>`;
+// grades as chips: one; two "X or Y"; more "X to Y" (the answer's wording)
+const rangeChips = ls => !ls.length ? 'none' : ls.length === 1 ? chip(ls[0])
+  : `<span class="range">${chip(ls[0])}${ls.length === 2 ? 'or' : 'to'}${chip(ls[ls.length - 1])}</span>`;
+let REACH = {};   // per ladder place: the grades still open from it, with the what-ifs (set in render)
+const MORE = new Set();   // crossover lists opened to show the outside chances
+
+// ---- who a placeholder could be (D.who: Phase One place -> teams that can still finish there) ----
+const W = D.who || {};
+const andOr = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' or ' + xs[xs.length - 1];
+// likely = at least half as likely as the most likely team; the rest are outside chances
+function candSplit(tok) {
+  const c = (W[tok] && W[tok].c) || []; if (!c.length) return null;
+  const top = c[0].s; return { likely: c.filter(x => x.s >= top / 2), rest: c.filter(x => x.s < top / 2), all: c };
+}
+const link = (url, html, what) => url ? `<a class="phq" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(what)} on PlayHQ">${html}</a>` : html;
+// PlayHQ links, built from ids (D.phq holds the prefixes; PlayHQ finds the page by its id)
+const slugify = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const teamUrl = x => D.phq && x.i ? `${D.phq.team}${slugify(x.t)}/${x.i}` : '';
+const poolUrl = w => D.phq && w && w.g ? `${D.phq.grade}${slugify(w.gn)}/${w.g}/ladder` : '';
+const nm = (x, now) => `${link(teamUrl(x), esc(short(x.t)), x.t)}${now ? ` <span class="nw">now ${ORD(x.now)}</span>` : ''}`;
+// a team of the team's own pool, linked to its PlayHQ page when the id is known
+const ownTeam = t => { const i = D.own && D.own.ids && D.own.ids[t]; return link(i ? teamUrl({ t, i }) : '', esc(short(t)), t); };
+// a Phase One place, linked to that pool's ladder on PlayHQ when it is known
+const humL = tok => poolUrl(W[tok]) ? link(poolUrl(W[tok]), hum(tok), hum(tok).replace(/^\S+ of /, '') + ' ladder') : hum(tok);
+// one place: "v Geelong United 3 now 4th or Hawthorn 3 now 3rd (+2 less likely)"; the button shows the rest
+function candLine(tok) {
+  const k = candSplit(tok); if (!k) return '';
+  if (k.all.length === 1) return `<div class="cands"><b>${nm(k.all[0])}</b></div>`;
+  const more = !k.rest.length ? ''
+    : MORE.has(tok) ? `; less likely ${andOr(k.rest.map(x => nm(x)))} <button type="button" class="more" data-more="${esc(tok)}">less</button>`
+    : ` <button type="button" class="more" data-more="${esc(tok)}">+${k.rest.length} less likely</button>`;
+  return `<div class="cands"><b>${andOr(k.likely.map(x => nm(x, true)))}</b>${more}</div>`;
+}
+// a Phase Two column slot: a plain place, or the winner / loser of a Phase One crossover. A crossover
+// slot names the most likely team for each of its two places, not every team that could get there (up to
+// eight names was too many to read; Huan, Nov 2026: was the team in that place on "today's ladders")
+const likeliest = tok => ((W[tok] && W[tok].c) || [])[0];
+// the team names come first, the placeholder is the small label under them
+function mateItem(tok) {
+  const g = /^([WL])-(\w+)$/.exec(tok), sides = g && (D.p1games || {})[g[2]];
+  if (!sides) {
+    const cl = candLine(tok);
+    return cl ? `<li>${cl}<div class="lbl"><span class="slot">${humL(tok)}</span></div></li>` : `<li><span class="slot">${humL(tok)}</span></li>`;
+  }
+  const [a, b] = sides.map(likeliest);
+  const label = `<span class="slot">${hum(tok)}</span> <span class="nw">(${humL(sides[0])} v ${humL(sides[1])})</span>`;
+  return a || b ? `<li><div class="cands"><b>${a ? nm(a) : '?'}</b> v <b>${b ? nm(b) : '?'}</b></div><div class="lbl">${label}, most likely</div></li>`
+    : `<li>${label}</li>`;
+}
+
+// ---- render ----
+function render() {
+  const A = analyse();
+  const what = Object.values(S).some(o => Object.keys(o).length);
+  // what-ifs on: a reset button by the answer panel too, and the main one filled; off: the main one faded
+  document.getElementById('whatif').hidden = !what;
+  const rb = document.getElementById('reset'); rb.disabled = !what; rb.classList.toggle('on', what);
+
+  // pool games
+  const gEl = document.getElementById('games');
+  gEl.innerHTML = games.map((g, i) => {
+    const when = `<span class="when">${fmtDate(g.date)}</span>`;
+    // a team name never breaks across lines ("Sherbrooke / 1"); the line breaks at "v" instead
+    const mine = g.home === me || g.away === me ? ' me' : '';
+    const tn = (t, bold) => `<span class="tn">${bold ? `<b>${ownTeam(t)}</b>` : ownTeam(t)}</span>`;
+    if (isPlayed(g)) {
+      // the winner in bold; a draw or an abandoned game (0 points each, so no winner), neither
+      const ab = isAbandoned(g), sc = g.hs != null ? `${g.hs}-${g.as}` : '';
+      return `<div class="game${mine}">${when}<span class="who">${tn(g.home, !ab && g.hs > g.as)} v ${tn(g.away, !ab && g.as > g.hs)}</span><span class="score">${sc}${ab ? `${sc ? ' ' : ''}<small class="ab">abandoned</small>` : ''}</span></div>`;
+    }
+    // bold is always the winner: here the what-if pick, and no bold until one is chosen (Huan, Nov 2026: the
+    // team's own name was bold instead, so a what-if for the other side looked wrong)
+    const v = S.pool[i];
+    return `<div class="game todo${mine}">${when}<span class="who">${tn(g.home, v === 'H')} v ${tn(g.away, v === 'A')}</span><span class="seg" role="group" aria-label="Who wins (what-if)"><span class="q">Who wins?</span>
+      <button type="button" data-act="pool" data-k="${i}" data-v="H" aria-pressed="${v === 'H'}" title="${esc(short(g.home))} wins">${esc(short(g.home))}</button>
+      <button type="button" data-act="pool" data-k="${i}" data-v="D" aria-pressed="${v === 'D'}" title="A draw: 2 points each">Draw</button>
+      <button type="button" data-act="pool" data-k="${i}" data-v="A" aria-pressed="${v === 'A'}" title="${esc(short(g.away))} wins">${esc(short(g.away))}</button></span></div>`;
+  }).join('');   // each game still to play says "Who wins?" in its own buttons (Huan, Nov 2026)
+
+  // finishes
+  // the only ladder place (or grade) left says "certain", not "possible" (Huan, Nov 2026)
+  const onlyPlace = D.finishes.filter(f => finStatus(A, f.place) !== 'closed').length === 1;
+  const label = { open: onlyPlace ? 'certain' : 'possible', pct: 'only on percentage', closed: 'ruled out' };
+  document.getElementById('finishes').innerHTML = D.finishes.map(f => {
+    const st = finStatus(A, f.place);
+    // the likely next opponent under each ladder place (the place itself when no names are known)
+    const k = f.kind === 'game' ? candSplit(f.opp) : null;
+    const opp = f.kind !== 'game' ? '' : `<em class="fopp">Next: v ${k ? andOr(k.all.slice(0, 2).map(x => esc(short(x.t)))) + (k.all.length > 2 ? ` <small>+${k.all.length - 2}</small>` : '') : hum(f.opp)}</em>`;
+    return `<button type="button" class="fin ${st}" data-open="${f.place}" title="Show the paths from ${ORD(f.place)}"><i class="go" aria-hidden="true">↓</i><b>${ORD(f.place)}</b><span>${label[st]}</span>${opp}</button>`;
+  }).join('');
+
+  // leagues
+  const onL = {}, offL = {}, liveLeaves = [];
+  walk(A, (f, lf, on) => { if (on) liveLeaves.push(lf); lf.leagues.forEach(l => (on ? onL : offL)[l] = ((on ? onL : offL)[l] || 0) + 1); });
+  document.getElementById('leagues').innerHTML = D.leagues.map(l => {
+    const st = onL[l.id] ? 'open' : offL[l.id] ? 'closed' : 'none';
+    const sub = st === 'open' ? (Object.keys(onL).length === 1 ? 'certain' : `${onL[l.id]} path${onL[l.id] > 1 ? 's' : ''}`)
+      : st === 'closed' ? 'ruled out' : 'not reachable';
+    return `<div class="lg ${st}" style="--lgc:${l.color}" title="${esc(l.name)} (seeds ${l.seeds})"><b>${esc(l.id)}</b><span>${sub}</span></div>`;
+  }).join('');
+
+  // facts
+  const live = sortL(Object.keys(onL));
+  // the answer under the title (with any what-ifs applied), Huan, Nov 2026:
+  //  - every path left ends in the same ranked pair: that dashed pair, and who decides it
+  //  - one grade: "Goes to X"; two grades: "X or Y" (not a range); more: best to worst, "X to Y"
+  const pre = (txt) => `<small>${what ? 'With these what-ifs, ' + txt.charAt(0).toLowerCase() + txt.slice(1) : txt}</small>`;
+  const pairs = [...new Set(liveLeaves.map(lf => lf.leagues.join('|')))];
+  const onePair = liveLeaves.length && pairs.length === 1 && liveLeaves[0].leagues.length > 1;
+  // no path can be left only when what-ifs contradict each other (e.g. a choice in a card for a place a pool
+  // what-if rules out), so say so (found by check_pages.py, Nov 2026)
+  document.getElementById('answer').innerHTML = !live.length ? `<small>${what ? 'With these what-ifs, no path is left: they rule each other out.' : 'No path is left.'}</small>`
+    : onePair ? `${pre('One of')} <span class="range"><span class="chips ranked">${liveLeaves[0].leagues.map(chip).join('')}</span></span> <small>VJBL ranks the remaining teams to decide.</small>`
+    : live.length === 1 ? `${pre('Goes to')} ${chip(live[0])}`
+    : live.length === 2 ? `${pre('Still possible')} <span class="range">${chip(live[0])} <small>or</small> ${chip(live[1])}</span>`
+    : `${pre('Still possible')} <span class="range">${chip(live[0])} <small>to</small> ${chip(live[live.length - 1])}</span>`;
+  const facts = [];
+  // no "Ruled out: ..." / "No pool place is ruled out yet." line: the place boxes above already say it (Huan, Nov 2026)
+  const [s0, s1] = (D.seeds || '').split('-').map(Number);
+  const bySeed = D.leagues.filter(l => { if (!l.size) return false; const [a, b] = l.seeds.split('-').map(Number); return a <= s1 && b >= s0; }).map(l => l.id);
+  if (bySeed.length) facts.push(`By seeding alone (teams ${esc(D.seeds).replace('-', '–')}), Pool ${esc(D.position.replace(/[A-F]$/, ''))} lines up with ${rangeChips(bySeed)}.`);
+  // no "Biggest game left" line (Huan, Nov 2026): it was nearly always the team's own last game, and the
+  // win / lose table below and the what-ifs answer the same question more plainly
+  document.getElementById('facts').innerHTML = facts.map(f => `<li><span>${f}</span></li>`).join('');
+
+  // own results table
+  const ownT = document.getElementById('own');
+  // rows for the team's own wins and losses only (a draw in its own game is rare and would more than double
+  // the rows); the place boxes above count draws too, and the note under the table says so
+  const keys = Object.keys(A.byOwn).filter(k => k && !k.includes('D'));
+  const ownDraws = Object.keys(A.byOwn).some(k => k.includes('D'));
+  if (A.ownGames.length && keys.length > 1) {
+    const opps = A.ownGames.map(i => 'v ' + esc(short(games[i].home === me ? games[i].away : games[i].home)));
+    const enc = k => k.replace(/W/g, '0').replace(/L/g, '1');
+    keys.sort((a, b) => ((a.match(/L/g) || []).length - (b.match(/L/g) || []).length) || (enc(a) < enc(b) ? -1 : 1));
+    ownT.innerHTML = `<tr><th>${opps.join(', ')}</th><th>Pool place</th><th>Grades</th></tr>` + keys.map(k => {
+      const ps = [...A.byOwn[k]].sort();
+      const txt = k.split('-').map(x => x === 'W' ? 'Win' : 'Lose').join(', ');
+      return `<tr><td>${txt}</td><td>${ps.map(ORD).join(', ')}</td><td>${rangeChips(leaguesFor(A, new Set(ps)))}</td></tr>`;
+    }).join('') + (ownDraws ? `<caption>A draw in ${A.ownGames.length > 1 ? 'these games' : 'this game'} is left out of the rows; the places above count it.</caption>` : '');
+  } else ownT.innerHTML = '';
+
+  // cards
+  // each card's heading range follows the what-ifs inside it, like every other coloured grade on the page
+  REACH = {};
+  walk(A, (f, lf, on) => { if (on) (REACH[f.place] = REACH[f.place] || []).push(...lf.leagues); }, true);
+  document.getElementById('cards').innerHTML = D.finishes.map(f => card(A, f)).join('');
+}
+
+function card(A, f) {
+  const st = finStatus(A, f.place);
+  const onlyPlace = D.finishes.filter(x => finStatus(A, x.place) !== 'closed').length === 1;
+  const stTxt = { open: onlyPlace ? 'Certain' : 'Possible', pct: 'Only on percentage', closed: 'Ruled out' }[st];
+  // greyed when the pool results rule it out, or when a what-if in another place's card assumes that place
+  const assumed = assumedPlaces();
+  const fOff = st === 'closed' || (assumed.size > 0 && !assumed.has(f.place));
+  let body = '';
+  if (f.leaf) body = `<div class="branch">${chips(f.leaf)}</div>`;
+  else {
+    if (f.kind === 'game') {
+      const v = S.p1[f.place];
+      const seg = `<span class="seg"><button type="button" data-act="p1" data-f="${f.place}" data-k="${f.place}" data-v="W" aria-pressed="${v === 'W'}">Win</button><button type="button" data-act="p1" data-f="${f.place}" data-k="${f.place}" data-v="L" aria-pressed="${v === 'L'}">Lose</button></span>`;
+      // with names, the crossover follows the Phase Two pool's pattern: a small heading, the team names,
+      // then the placeholder under them (Huan, Nov 2026: the two read differently)
+      const cl = candLine(f.opp);
+      body += cl ? `<div class="xover named"><div class="xo"><p class="mates">Phase One crossover against</p>${cl}` +
+          `<div class="lbl"><span class="slot">${humL(f.opp)}</span> <span class="nw">(game <code>${esc(f.game)}</code>)</span>, most likely first</div></div>${seg}</div>`
+        : `<div class="xover"><span>Phase One crossover <code>${esc(f.game)}</code> v ${humL(f.opp)}</span>${seg}</div>`;
+    }
+    for (const b of f.branches) {
+      const bOff = !fOff && b.res && S.p1[f.place] && S.p1[f.place] !== b.res;
+      const bk = f.place + (b.res || '');
+      if (b.leaf) { body += `<div class="branch${bOff ? ' off' : ''}">${chips(b.leaf)}</div>`; continue; }
+      // "Win → Phase Two, Pool EE-A, with:" (Huan, Nov 2026; was "Pool EE · column A" over "Phase Two pool with").
+      // The column stays: each is its own group of four, and the Rnd 1 crossover lines name the others ("4th of DD-B")
+      const where = `Phase Two, Pool ${esc(b.pool)}-${esc(b.col)}, with:`;
+      const head = b.res ? `${b.res === 'W' ? 'Win' : 'Lose'} <span class="arrow">→</span> ${where}` : where;
+      const own = b.res ? `${b.res}-${f.game}` : f.tok;
+      const others = b.mates.filter(x => x !== own);
+      const mates = D.who ? `<ul class="matelist">${others.map(mateItem).join('')}</ul>`
+        : `<p class="mates">${others.map(hum).join(', ')}</p>`;
+      body += `<div class="branch${bOff ? ' off' : ''}"><h4>${head}</h4>${mates}<ol class="places">`;
+      for (const pl of b.places) {
+        const sel = S.p2[bk];
+        const pOff = !bOff && !fOff && sel && sel !== pl.place;
+        body += `<li class="pl${pOff ? ' off' : ''}"><button type="button" class="pbtn" data-act="p2" data-f="${f.place}" data-k="${bk}" data-v="${pl.place}" aria-pressed="${sel === pl.place}" title="Finished ${ORD(pl.place)} in ${esc(b.pool)}-${esc(b.col)}">${ORD(pl.place)}</button><div class="r1">`;
+        if (pl.leaf) { body += chips(pl.leaf) + '</div></li>'; continue; }
+        // "Rnd 1 crossover 3", "Rnd 2 crossover VV": the Phase Two crossover rounds (Huan, Nov 2026: was "Rnd 1 game")
+        body += `Rnd 1 crossover <code>${esc(pl.game)}</code> v ${hum(pl.opp)}`;
+        const rk = bk + pl.place;
+        for (const o of pl.outs) {
+          const rsel = S.r1[rk];
+          const oOff = !pOff && !bOff && !fOff && rsel && rsel !== o.res;
+          const btn = `<button type="button" class="rbtn" data-act="r1" data-f="${f.place}" data-k="${rk}" data-v="${o.res}" aria-pressed="${rsel === o.res}">${o.res === 'W' ? 'Win' : 'Lose'}</button>`;
+          let rest;
+          if (o.leaf) rest = `<span class="then">→</span> ${chips(o.leaf)}`;
+          else {
+            const same = o.win.leagues.join() === o.lose.leagues.join();
+            // round 2 gets its own Win / Lose what-ifs when the two results lead to different grades;
+            // choosing one also picks this round 1 result (Huan, Nov 2026: "win" / "lose" were plain words)
+            const k2 = rk + o.res, s2 = S.r2[k2], anc = oOff || pOff || bOff || fOff;
+            const b2 = (v, lbl) => `<button type="button" class="rbtn" data-act="r2" data-f="${f.place}" data-r1="${o.res}" data-k="${k2}" data-v="${v}" aria-pressed="${s2 === v}">${lbl}</button>`;
+            rest = `<span class="then">→ Rnd 2 crossover <code>${esc(o.game)}</code> v ${hum(o.opp)}:</span> ` +
+              (same ? `either way ${chips(o.win)}`
+                : `${b2('W', 'Win')} <span class="${!anc && s2 === 'L' ? 'off' : ''}">${chips(o.win)}</span> ` +
+                  `${b2('L', 'Lose')} <span class="${!anc && s2 === 'W' ? 'off' : ''}">${chips(o.lose)}</span>`);
+          }
+          body += `<div class="out${oOff ? ' off' : ''}">${btn}${rest}</div>`;
+        }
+        body += '</div></li>';
+      }
+      body += '</ol></div>';
+    }
+  }
+  // only the reader opens or closes a card, and the page remembers it (saved in the browser, like the
+  // what-ifs, so it survives a refresh; Clear what-ifs leaves it alone). A card never touched follows
+  // the first-visit rule: open on wide screens unless ruled out, closed on phones. Once drawn, a card
+  // stays as it is on screen through what-ifs and resizing (Huan, Nov 2026: re-applying the width
+  // rule on every redraw opened all four cards whenever the window was wider at that moment)
+  const prev = document.querySelector(`details.card[data-card="${f.place}"]`);
+  const open = prev ? prev.open : (CARDS[f.place] ?? (!NARROW.matches && !fOff));
+  return `<details class="card${fOff ? ' off' : ''}" data-card="${f.place}"${open ? ' open' : ''}><summary><span class="big">${ORD(f.place)}</span>
+    <div class="t"><b>in Pool ${esc(D.position)}</b><div>reaches ${rangeChips(sortL(REACH[f.place] && REACH[f.place].length ? REACH[f.place] : f.leagues))}</div></div><span class="status ${st}">${stTxt}</span></summary>${body}</details>`;
+}
+const NARROW = matchMedia('(max-width: 900px)');
+// the cards the reader opened or closed, by ladder place: recorded from clicks on a card's summary
+// (Enter and Space send a click too), never from the page drawing cards open itself
+const CARDKEY = 'grading-cards-' + D.position;
+let CARDS = {};
+try { CARDS = JSON.parse(localStorage.getItem(CARDKEY) || '{}') || {}; } catch (e) {}
+document.addEventListener('click', e => {
+  const s = e.target.closest('details.card > summary');
+  if (!s) return;
+  CARDS[s.parentElement.dataset.card] = !s.parentElement.open;   // runs before the card toggles
+  try { localStorage.setItem(CARDKEY, JSON.stringify(CARDS)); } catch (err) {}
+}, true);
+
+// a place box opens that place's card (never closes it), remembered like the reader's own click on the
+// card, and scrolls to it
+document.addEventListener('click', e => {
+  const f = e.target.closest('button.fin[data-open]'); if (!f) return;
+  const c = document.querySelector(`details.card[data-card="${f.dataset.open}"]`); if (!c) return;
+  c.open = true; CARDS[f.dataset.open] = true;
+  try { localStorage.setItem(CARDKEY, JSON.stringify(CARDS)); } catch (err) {}
+  c.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  c.querySelector('summary').focus({ preventScroll: true });
+});
+document.addEventListener('click', e => {
+  // the What if? strip's links scroll to the pool games or the paths
+  const j = e.target.closest('a[data-jump]');
+  if (j) { e.preventDefault(); const t = document.getElementById(j.dataset.jump);
+    if (t) t.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const { act, k } = b.dataset; let v = b.dataset.v;
+  if (act === 'p2') v = +v;
+  if (S[act][k] === v) delete S[act][k]; else S[act][k] = v;
+  // remember which Phase One place a path-card choice belongs to (see assumedPlaces)
+  if (b.dataset.f) { const fk = act + '|' + k; if (S[act][k] === undefined) delete S.f[fk]; else S.f[fk] = +b.dataset.f; }
+  // a round 2 choice implies the round 1 result it sits under
+  if (act === 'r2' && S.r2[k] !== undefined) { const k1 = k.slice(0, -1); S.r1[k1] = b.dataset.r1; S.f['r1|' + k1] = +b.dataset.f; }
+  save(); render();
+});
+document.addEventListener('click', e => {
+  const m = e.target.closest('button.more'); if (!m) return;
+  MORE.has(m.dataset.more) ? MORE.delete(m.dataset.more) : MORE.add(m.dataset.more); render();
+});
+const resetAll = () => { S = { pool: {}, p1: {}, p2: {}, r1: {}, r2: {}, f: {} }; save(); render(); };
+document.getElementById('reset').addEventListener('click', resetAll);
+document.getElementById('whatif').addEventListener('click', resetAll);
+
+// static text
+// the season sits in the title (was an all-caps label above it): "… in 2027 VJBL grading?"
+const YEAR = ((D.season || '').match(/\d{4}(\/\d{2,4})?/) || [''])[0];
+document.getElementById('title').textContent = `Where can ${D.name} finish in ${YEAR ? YEAR + ' ' : ''}VJBL grading?`;
+if (D.seasonDates) document.getElementById('title').title = `${D.season || 'Season'}: ${D.seasonDates}`;
+// no paragraph under the answer (Huan, Nov 2026): the stage goes in the pool heading, the seed band is
+// in "Where it can end up", and the path cards show the steps
+// the pool heading links to its PlayHQ ladder, and its teams to their PlayHQ pages, like the opponents
+document.getElementById('poolTitle').innerHTML = link(poolUrl(D.own), `Phase One, Pool ${esc(D.position)}`, `Pool ${D.position} ladder`);
+document.getElementById('asof').innerHTML = (D.pool.fetched ? `Results as of ${fmtDate(D.pool.fetched)}` : '') +
+  // no separate "PlayHQ" link when the team's own name in the ladder already links to its page (Huan, Nov 2026)
+  (D.teamUrl && !(D.own && D.own.ids && D.own.ids[me]) ? ` · <a href="${esc(D.teamUrl)}" target="_blank" rel="noopener">PlayHQ</a>` : '');
+const lad = (D.pool.ladder && D.pool.ladder[0] && D.pool.ladder[0].standings) || [];
+// a D column, as on PlayHQ's ladder (a draw: 2 points each) (Huan, Nov 2026)
+document.getElementById('ladder').innerHTML = `<tr><th>#</th><th>Team</th><th class="n">P</th><th class="n">W</th><th class="n">L</th><th class="n">D</th><th class="n">Pts</th><th class="n">%</th></tr>` +
+  lad.map(s => `<tr class="${s.team === me ? 'me' : ''}"><td>${s.pos}</td><td>${ownTeam(s.team)}</td><td class="n">${s.P}</td><td class="n">${s.W}</td><td class="n">${s.L}</td><td class="n">${s.D ?? 0}</td><td class="n">${s.PTS}</td><td class="n">${s.pct ?? ''}</td></tr>`).join('');
+// footer: the map's own caveats, then the source on its own line. The ladder rules (well known, and on
+// PlayHQ) and the dashed-pair note (now in the intro above the cards) are gone (Huan, Nov 2026)
+document.getElementById('foot').innerHTML = [
+  ...(D.caveats || []).map(t => `<div>${esc(t)}</div>`),
+  `<div class="src">Source: ${D.teamUrl ? `<a href="${esc(D.teamUrl)}" target="_blank" rel="noopener">PlayHQ results</a>` : 'PlayHQ results'} and the ${D.mapUrl ? `<a href="${esc(D.mapUrl)}" target="_blank" rel="noopener">${esc(D.map || 'VJBL grading map')}</a>` : esc(D.map || 'VJBL grading map')}.</div>`,
+].join('');
+render();
+</script>
+
+</html>
