@@ -652,7 +652,7 @@ function render() {
   // no "Ruled out: ..." / "No pool place is ruled out yet." line: the place boxes above already say it (Huan, Nov 2026)
   const [s0, s1] = (D.seeds || '').split('-').map(Number);
   const bySeed = P2 ? [] : D.leagues.filter(l => { if (!l.size) return false; const [a, b] = l.seeds.split('-').map(Number); return a <= s1 && b >= s0; }).map(l => l.id);
-  if (P2) facts.push(...plain2());
+  // Phase Two mode: no summary under the grades (Huan, 12 Dec 2026: "1st, 2nd and 3rd: ..." repeated the place boxes)
   if (bySeed.length) facts.push(`By seeding alone (teams ${esc(D.seeds).replace('-', '–')}), Pool ${esc(D.position.replace(/[A-F]$/, ''))} lines up with ${rangeChips(bySeed)}.`);
   // no "Biggest game left" line (Huan, Nov 2026): it was nearly always the team's own last game, and the
   // win / lose table below and the what-ifs answer the same question more plainly
@@ -691,25 +691,6 @@ function reach2(p) {
   const r = R2[p]; if (!r) return '';
   const ls = r.on.length ? r.on : r.all;
   return new Set(ls.map(lfKey)).size === 1 ? chips(ls[0]) : rangeChips(sortL(ls.flatMap(lf => lf.leagues)));
-}
-// "1st, 2nd and 3rd"
-const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-// the plain-English summary under the grades: places whose every path ends the same way, then the others
-function plain2() {
-  // in place order; places whose paths all end the same way share a line (1st to 3rd), keyed by where they end
-  const groups = [];
-  for (const pl of P2.b.places) {
-    if (fin2(pl.place) === 'closed' || !R2[pl.place]) continue;
-    const ls = R2[pl.place].on; if (!ls.length) continue;
-    const ks = [...new Set(ls.map(lfKey))];
-    const key = ks.length === 1 ? (pl.leaf ? 'leaf|' : 'all|') + ks[0] : null;
-    const g = key && groups.find(x => x.key === key);
-    if (g) g.ps.push(ORD(pl.place));
-    else groups.push({ key, ps: [ORD(pl.place)], lf: ls[0], leaf: !!pl.leaf, p: pl.place });
-  }
-  return groups.map(x => `<b>${andList(x.ps)}:</b> ` + (!x.key ? `${reach2(x.p)}, depending on the crossovers (see its path below).`
-    : x.leaf ? `straight to ${chips(x.lf)}, no crossover.` : `${chips(x.lf)} whatever the crossovers.`) +
-    (x.key && x.lf.leagues.length > 1 ? ' VJBL ranks the remaining teams to decide which.' : ''));
 }
 // a team in a Phase Two column: its name and Phase One record, or the placeholder while no result says who
 const colTeam = x => x.t ? `<b>${nm({ t: x.t, i: x.i })}</b>${x.rec ? ` (${esc(x.rec)})` : ''}` : hum(x.slot);
