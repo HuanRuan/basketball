@@ -378,11 +378,18 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const addPts = (p, r) => { if (r[2] === 'D') { p[r[0]] += 2; p[r[1]] += 2; } else if (r[2] === 'F') p[r[0]] += 3; else if (!r[2]) { p[r[0]] += 3; p[r[1]] += 1; } };
 // pct ({team: percentage}): only once every pool game is played (FINAL_PCT); it then settles the ties points and
 // head-to-head leave, as on PlayHQ's ladder (Huan, 11 Dec 2026: Knox U18 Boys 5 stayed "2nd or 3rd" in a finished pool)
-function rank(res, ts, pct) {
+// gs: the games with scores, for the percentage of the games between tied teams, which comes before the overall
+// percentage (VJBL's crossover draw; Huan, 12 Dec 2026: 18 Boys Pool 8A had Altona 3 1st on it)
+function rank(res, ts, pct, gs) {
   const tms = ts || teams;
   const byPct = (grp, at) => { if (!pct) { grp.forEach(t => out[t] = [at, at + grp.length - 1]); return; }
-    for (const v of [...new Set(grp.map(t => pct[t] || 0))].sort((a, b) => b - a)) {
-      const g = grp.filter(t => (pct[t] || 0) === v); g.forEach(t => out[t] = [at, at + g.length - 1]); at += g.length; } };
+    const f = {}, a = {}; grp.forEach(t => { f[t] = 0; a[t] = 0; });
+    (gs || games).forEach(g => { if (grp.includes(g.home) && grp.includes(g.away) && g.hs != null && g.as != null) {
+      f[g.home] += g.hs; a[g.home] += g.as; f[g.away] += g.as; a[g.away] += g.hs; } });
+    const inner = t => a[t] ? f[t] / a[t] : f[t] ? Infinity : 0, eq = (x, y) => Math.abs(x - y) < 1e-9;
+    const left = grp.slice().sort((x, y) => (inner(y) - inner(x)) || ((pct[y] || 0) - (pct[x] || 0)));
+    while (left.length) { const t0 = left[0], g = left.filter(t => eq(inner(t), inner(t0)) && eq(pct[t] || 0, pct[t0] || 0));
+      g.forEach(t => out[t] = [at, at + g.length - 1]); at += g.length; g.forEach(t => left.splice(left.indexOf(t), 1)); } };
   const pts = {}; tms.forEach(t => pts[t] = 0);
   res.forEach(r => addPts(pts, r));
   const mini = group => { const g = new Set(group), mp = {}; group.forEach(t => mp[t] = 0);
