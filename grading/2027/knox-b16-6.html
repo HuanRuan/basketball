@@ -328,8 +328,13 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // (Huan, Nov 2026: draws were counted as away wins). `ts` is for check_pages.py's test of this function
 // [winner, loser]: 3 and 1; [home, away, 'D'] a draw: 2 each; [home, away, 'X'] abandoned: 0 each
 const addPts = (p, r) => { if (r[2] === 'D') { p[r[0]] += 2; p[r[1]] += 2; } else if (!r[2]) { p[r[0]] += 3; p[r[1]] += 1; } };
-function rank(res, ts) {
+// pct ({team: percentage}): only once every pool game is played (FINAL_PCT); it then settles the ties points and
+// head-to-head leave, as on PlayHQ's ladder (Huan, 11 Dec 2026: Knox U18 Boys 5 stayed "2nd or 3rd" in a finished pool)
+function rank(res, ts, pct) {
   const tms = ts || teams;
+  const byPct = (grp, at) => { if (!pct) { grp.forEach(t => out[t] = [at, at + grp.length - 1]); return; }
+    for (const v of [...new Set(grp.map(t => pct[t] || 0))].sort((a, b) => b - a)) {
+      const g = grp.filter(t => (pct[t] || 0) === v); g.forEach(t => out[t] = [at, at + g.length - 1]); at += g.length; } };
   const pts = {}; tms.forEach(t => pts[t] = 0);
   res.forEach(r => addPts(pts, r));
   const mini = group => { const g = new Set(group), mp = {}; group.forEach(t => mp[t] = 0);
@@ -344,9 +349,9 @@ function rank(res, ts) {
       for (const q of desc(tied.map(t => mp[t]))) {
         const grp = tied.filter(t => mp[t] === q);
         if (grp.length === 1) out[grp[0]] = [sub, sub];
-        else if (grp.length === tied.length) grp.forEach(t => out[t] = [sub, sub + grp.length - 1]);
+        else if (grp.length === tied.length) byPct(grp, sub);
         else { const mp2 = mini(grp); let s2 = sub;
-          for (const r of desc(grp.map(t => mp2[t]))) { const g2 = grp.filter(t => mp2[t] === r); g2.forEach(t => out[t] = [s2, s2 + g2.length - 1]); s2 += g2.length; } }
+          for (const r of desc(grp.map(t => mp2[t]))) { const g2 = grp.filter(t => mp2[t] === r); byPct(g2, s2); s2 += g2.length; } }
         sub += grp.length;
       }
     }
@@ -354,6 +359,11 @@ function rank(res, ts) {
   }
   return out;
 }
+// each team's percentage (points for / against, abandoned games' part scores included) once every pool game is over
+const FINAL_PCT = (() => { if (!games.length || !games.every(isPlayed)) return null;
+  const f = {}, a = {}; teams.forEach(t => { f[t] = 0; a[t] = 0; });
+  games.forEach(g => { if (g.hs == null || g.as == null) return; f[g.home] += g.hs; a[g.home] += g.as; f[g.away] += g.as; a[g.away] += g.hs; });
+  return Object.fromEntries(teams.map(t => [t, a[t] ? f[t] / a[t] : Infinity])); })();
 const winLose = (g, homeWins) => homeWins ? [g.home, g.away] : [g.away, g.home];
 const DRAW_MAX = 10;   // games left up to which draws are tried too (same as pool_outcomes.DRAW_MAX)
 function analyse() {
@@ -372,7 +382,7 @@ function analyse() {
     open.forEach(i => { const g = games[i], o = x % K; x = (x - o) / K;
       const r = o === 2 ? [g.home, g.away, 'D'] : winLose(g, o === 1); res.push(r);
       if (g.home === me || g.away === me) own.push(o === 2 ? 'D' : r[0] === me ? 'W' : 'L'); });
-    const [lo, hi] = rank(res)[me];
+    const [lo, hi] = rank(res, null, FINAL_PCT)[me];
     const k = own.join('-');
     byOwn[k] = byOwn[k] || new Set();
     for (let p = lo; p <= hi; p++) { (lo === hi ? certain : pct).add(p); byOwn[k].add(p); }
