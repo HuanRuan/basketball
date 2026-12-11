@@ -253,11 +253,10 @@ button.more:hover { color: var(--ink); border-color: var(--ink) }
 .pending { margin: 12px 0 0; padding: 10px 12px; background: var(--sunk); border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 13px }
 #leagues.few { display: flex; flex-wrap: wrap; gap: 6px }
 #leagues.few .lg { flex: 0 1 120px; padding: 8px 10px 7px }
-.gone { font-size: 12px; color: var(--muted); margin: 8px 0 0; display: flex; gap: 4px; flex-wrap: wrap; align-items: center }
-.gone .chip { opacity: .55; filter: grayscale(1); font-size: 11px; padding: 2px 5px }
 .plain { margin: 14px 0 0; padding: 12px 14px; background: var(--sunk); border-radius: 8px; display: grid; gap: 6px; list-style: none }
 .fin .reach { display: block; margin: 2px 0 4px }
-.fin .chips.ranked::after { content: none }   /* no room in a place box; the dashed pair says it */
+.fin .chips.ranked::after { content: none }
+.plain .chips.ranked::after { content: none }   /* the sentence says who decides */   /* no room in a place box; the dashed pair says it */
 .fin b small { font: 500 12px/1 var(--body); color: var(--muted) }
 .r1x { padding: 12px 16px; display: grid; gap: 6px }
 .r1x .opp { font-size: 12.5px; color: var(--muted); text-wrap: pretty }
@@ -267,7 +266,8 @@ details.past { background: var(--surface); border: 1px solid var(--line); border
 details.past > summary { cursor: pointer; padding: 14px 18px; display: flex; gap: 6px 14px; align-items: baseline; flex-wrap: wrap; list-style: none }
 details.past > summary::-webkit-details-marker { display: none }
 details.past > summary h2 { font-size: 20px; color: var(--muted) }
-details.past > summary .tick { color: var(--ok); font-weight: 600; font-size: 13px }
+/* "✓ Done": a solid badge, big enough to notice at a glance (Huan, 12 Dec 2026: the small green text was missed) */
+details.past > summary .tick { align-self: center; background: var(--ok); color: var(--surface); font: 700 14px/1 var(--body); padding: 6px 11px 6px 9px; border-radius: 999px; white-space: nowrap }
 details.past > summary .sum { flex: 1 1 300px; color: var(--muted) }
 details.past > summary .more { color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px }
 details.past[open] > summary .more { display: none }
@@ -294,7 +294,7 @@ details.past .note { color: var(--muted); font-size: 12px; margin: 12px 0 0 }
   </header>
 
   <!-- Phase Two mode: Phase One, folded, at the top where the story starts (Huan, 12 Dec 2026); its pool panel moves in here -->
-  <details class="past" id="past" hidden><summary><h2>Phase One</h2><span class="tick">✓ done</span><span class="sum" id="pastSum"></span><span class="more">Show the ladder and games</span></summary>
+  <details class="past" id="past" hidden><summary><h2>Phase One</h2><span class="tick">✓ Done</span><span class="sum" id="pastSum"></span><span class="more">Show the ladder and games</span></summary>
     <div class="inner" id="pastInner"></div></details>
 
   <section class="band">
@@ -318,7 +318,6 @@ details.past .note { color: var(--muted); font-size: 12px; margin: 12px 0 0 }
       <div class="sub"><h2 id="leadsTitle">Where it can end up</h2></div>
       <div class="finishes" id="finishes"></div>
       <div class="ladder" id="leagues"></div>
-      <p class="gone" id="gone" hidden></p>
       <ul class="facts" id="facts"></ul>
       <table class="own" id="own"></table>
     </div>
@@ -624,11 +623,9 @@ function render() {
   // leagues
   const onL = {}, offL = {}, liveLeaves = [];
   walk(A, (f, lf, on) => { if (on) liveLeaves.push(lf); lf.leagues.forEach(l => (on ? onL : offL)[l] = ((on ? onL : offL)[l] || 0) + 1); });
-  // Phase Two mode: only the grades the real results still leave open; the rest in one quiet line
+  // Phase Two mode: only the grades the real results still leave open (Huan, 12 Dec 2026: a "No longer reachable"
+  // line for the rest was tried and dropped: it added nothing)
   const lEl = document.getElementById('leagues'); lEl.classList.toggle('few', !!P2);
-  const gone = P2 ? D.leagues.filter(l => !BASE.has(l.id)) : [];
-  const gEl2 = document.getElementById('gone'); gEl2.hidden = !gone.length;
-  gEl2.innerHTML = gone.length ? `No longer reachable: ${gone.map(l => chip(l.id)).join('')}` : '';
   lEl.innerHTML = D.leagues.filter(l => !P2 || BASE.has(l.id)).map(l => {
     const st = onL[l.id] ? 'open' : offL[l.id] ? 'closed' : 'none';
     const sub = st === 'open' ? (Object.keys(onL).length === 1 ? 'certain' : `${onL[l.id]} path${onL[l.id] > 1 ? 's' : ''}`)
