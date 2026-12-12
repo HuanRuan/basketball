@@ -921,7 +921,7 @@ if (P2) {
   const pm = n => n == null ? '' : n > 0 ? '+' + n : String(n);
   document.getElementById('p2teams').innerHTML = `<tr><th>Team</th><th class="n">Phase One</th><th class="n">+/-</th></tr>` +
     D.p2.teams.map(t => `<tr class="${t.me ? 'me' : ''}" data-slot="${esc(t.slot)}"><td>${t.t ? nm({ t: t.t, i: t.i }) : hum(t.slot)}` +
-      `<span class="from">${t.t ? from(t) : t.alt ? `VJBL drew this game differently from the map: ${alt(t)}` : 'not settled by the results yet'}</span></td><td class="n">${esc(t.rec || '')}</td><td class="n">${pm(t.pm)}</td></tr>`).join('');
+      `<span class="from">${t.t ? from(t) : t.alt ? `VJBL drew this game differently from the map: ${alt(t)}` : t.cands ? `one of ${t.cands.map(c => esc(short(c))).join(', ').replace(/, ([^,]*)$/, ' or $1')} (a bye each; VJBL picks which goes here)` : 'not settled by the results yet'}</span></td><td class="n">${esc(t.rec || '')}</td><td class="n">${pm(t.pm)}</td></tr>`).join('');
   document.getElementById('p2pending').textContent = `The Pool ${P2.pc} games aren't on PlayHQ yet.`;
   p2el.appendChild(document.getElementById('tocome'));
   // Phase One, folded for reference: its pool panel moves into the fold
