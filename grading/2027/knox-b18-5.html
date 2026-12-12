@@ -613,8 +613,9 @@ function render() {
   const label = { open: onlyPlace ? 'certain' : 'possible', pct: 'only on percentage', closed: 'ruled out' };
   if (P2) document.getElementById('finishes').innerHTML = P2.b.places.map(pl => {
     const st = fin2(pl.place);
+    // no "in FF-C" on the place boxes or the path cards: their section headings name the pool (Huan, 12 Dec 2026)
     return `<button type="button" class="fin ${st}" data-open="${P2.bk}${pl.place}" title="Show the paths from ${ORD(pl.place)} in Pool ${esc(P2.pc)}"><i class="go" aria-hidden="true">↓</i>` +
-      `<b>${ORD(pl.place)} <small>in ${esc(P2.pc)}</small></b><span>${label[st]}</span><em class="fopp"><span class="reach">${reach2(pl.place)}</span>` +
+      `<b>${ORD(pl.place)}</b><span>${label[st]}</span><em class="fopp"><span class="reach">${reach2(pl.place)}</span>` +
       `${pl.leaf ? '' : `Next: Rnd 1 crossover v ${hum(pl.opp)}`}</em></button>`;
   }).join('');
   else document.getElementById('finishes').innerHTML = D.finishes.map(f => {
@@ -735,7 +736,7 @@ function card2(A, pl) {
   const prev = document.querySelector(`details.card[data-card="${key}"]`);
   const open = prev ? prev.open : (CARDS[key] ?? (!NARROW.matches && !pOff));
   return `<details class="card${pOff ? ' off' : ''}" data-card="${key}"${open ? ' open' : ''}><summary><span class="big">${ORD(pl.place)}</span>
-    <div class="t"><b>in Pool ${esc(P2.pc)}</b><div>reaches ${reach2(pl.place)}</div></div><span class="status ${st}">${stTxt}</span></summary>${body}</details>`;
+    <div class="t"><div>reaches ${reach2(pl.place)}</div></div><span class="status ${st}">${stTxt}</span></summary>${body}</details>`;
 }
 
 function card(A, f) {
