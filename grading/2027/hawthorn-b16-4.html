@@ -14,17 +14,17 @@
    and grey (Huan, Nov 2026 design pass; was an orange accent). */
 :root {
   --bg: #EEF1F4; --surface: #FFFFFF; --sunk: #F6F8FA; --ink: #15202B; --muted: #5B6875; --line: #D5DCE3;
-  --accent: #15202B; --ok: #23784C; --warn: #A86A00; --off: #A7B0BA;
+  --accent: #15202B; --ok: #23784C; --loss: #B42318; --warn: #A86A00; --off: #A7B0BA;
   --display: "Big Shoulders Display", "Arial Narrow", system-ui, sans-serif;
   --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 /*DARK*/
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0E1318; --surface: #161D25; --sunk: #1B232C; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3541;
-  --accent: #E6ECF1; --ok: #5CC48C; --warn: #E0A94A; --off: #4C5864; color-scheme: dark } }
+  --accent: #E6ECF1; --ok: #5CC48C; --loss: #F2867E; --warn: #E0A94A; --off: #4C5864; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0E1318; --surface: #161D25; --sunk: #1B232C; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3541;
-  --accent: #E6ECF1; --ok: #5CC48C; --warn: #E0A94A; --off: #4C5864; color-scheme: dark }
+  --accent: #E6ECF1; --ok: #5CC48C; --loss: #F2867E; --warn: #E0A94A; --off: #4C5864; color-scheme: dark }
 /*/DARK*/
 * { box-sizing: border-box }
 /*BODY*/
@@ -249,10 +249,11 @@ button.more:hover { color: var(--ink); border-color: var(--ink) }
 .p2t td .from { display: block; font-size: 12px; color: var(--muted); font-weight: 400 }
 .p2t td { vertical-align: top }
 .wl { display: inline-block; min-width: 18px; text-align: center; font: 700 11px/1 var(--body); padding: 3px 4px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); margin-right: 4px }
-.wl.wlW { background: var(--ink); border-color: var(--ink); color: var(--surface) }
+.wl.wlW { background: var(--ok); border-color: var(--ok); color: var(--surface) }
+.wl.wlL { background: var(--loss); border-color: var(--loss); color: var(--surface) }  /* W green, L red (Huan, 12 Dec 2026) */
 .pending { margin: 12px 0 0; padding: 10px 12px; background: var(--sunk); border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 13px }
-#leagues.few { display: flex; flex-wrap: wrap; gap: 6px }
-#leagues.few .lg { flex: 0 1 120px; padding: 8px 10px 7px }
+#leagues.few { display: flex; flex-wrap: nowrap; gap: 6px }   /* one line, even on a phone (Huan, 12 Dec 2026) */
+#leagues.few .lg { flex: 1 1 0; max-width: 120px; padding: 8px 6px 7px }
 .plain { margin: 14px 0 0; padding: 12px 14px; background: var(--sunk); border-radius: 8px; display: grid; gap: 6px; list-style: none }
 .fin .reach { display: block; margin: 2px 0 4px }
 .fin .chips.ranked::after { content: none }
@@ -300,7 +301,7 @@ details.past .note { color: var(--muted); font-size: 12px; margin: 12px 0 0 }
   <section class="band">
     <!-- Phase Two mode: the team's Phase Two pool, first and outlined -->
     <div class="panel hero" id="p2panel" hidden>
-      <div class="sub"><h2 id="p2Title"></h2><small id="p2asof"></small></div>
+      <div class="sub"><h2 id="p2Title"></h2></div>
       <table class="p2t" id="p2teams"></table>
       <p class="pending" id="p2pending"></p>
     </div>
@@ -872,9 +873,10 @@ if (D.seasonDates) document.getElementById('title').title = `${D.season || 'Seas
 // in "Where it can end up", and the path cards show the steps
 // the pool heading links to its PlayHQ ladder, and its teams to their PlayHQ pages, like the opponents
 document.getElementById('poolTitle').innerHTML = link(poolUrl(D.own), `Phase One, Pool ${esc(D.position)}`, `Pool ${D.position} ladder`);
-document.getElementById('asof').innerHTML = (D.pool.fetched ? `Results as of ${fmtDate(D.pool.fetched)}` : '') +
-  // no separate "PlayHQ" link when the team's own name in the ladder already links to its page (Huan, Nov 2026)
-  (D.teamUrl && !(D.own && D.own.ids && D.own.ids[me]) ? ` · <a href="${esc(D.teamUrl)}" target="_blank" rel="noopener">PlayHQ</a>` : '');
+// no "Results as of …" by the pool heading: the footer's "Updated" date says it (Huan, 12 Dec 2026)
+// no separate "PlayHQ" link when the team's own name in the ladder already links to its page (Huan, Nov 2026)
+document.getElementById('asof').innerHTML =
+  D.teamUrl && !(D.own && D.own.ids && D.own.ids[me]) ? `<a href="${esc(D.teamUrl)}" target="_blank" rel="noopener">PlayHQ</a>` : '';
 const lad = (D.pool.ladder && D.pool.ladder[0] && D.pool.ladder[0].standings) || [];
 // a D column, as on PlayHQ's ladder (a draw: 2 points each) (Huan, Nov 2026)
 document.getElementById('ladder').innerHTML = `<tr><th>#</th><th>Team</th><th class="n">P</th><th class="n">W</th><th class="n">L</th><th class="n">D</th><th class="n">Pts</th><th class="n">%</th></tr>` +
@@ -902,18 +904,14 @@ if (P2) {
   const pc = esc(P2.pc), row = lad.find(s => s.team === me);
   const rec = row ? `${row.W}-${row.L}${row.D ? '-' + row.D : ''}` : '';
   const sc = XO && !XO.bye && xoPlayed(XO) ? (XO.home === me ? `${XO.hs}-${XO.as}` : `${XO.as}-${XO.hs}`) : '';
-  const then = XO && XO.bye ? 'then a bye straight to Phase Two'
-    : `then ${XO.res === 'W' ? 'won' : 'lost'} the crossover ${sc} against ${esc(short(XO.opp))}`;
-  const nowEl = document.getElementById('now'); nowEl.hidden = false;
-  nowEl.innerHTML = `Now in <b>Phase Two, Pool ${pc}</b>. Phase One done: ${ORD(XO.place)} in Pool ${esc(D.position)}, ${then}.`;
+  // no "Now in Phase Two …" intro and no "paths … not shown" note under the Phase One games; the Phase One summary
+  // line stays, it says how Phase One went while the section is folded (Huan, 12 Dec 2026)
   document.getElementById('wiText').innerHTML = `Choose a ladder place in Pool ${pc}, or Win / Lose in a crossover in <a href="#cards" data-jump="cards">the paths below</a>.`;
   document.getElementById('leadsTitle').textContent = `Where Pool ${P2.pc} leads`;
   document.getElementById('pathsTitle').textContent = `Paths from Pool ${P2.pc}`;
   document.getElementById('greyNote').textContent = '';
   const p2el = document.getElementById('p2panel'); p2el.hidden = false;
   document.getElementById('p2Title').textContent = `Phase Two, Pool ${P2.pc}`;
-  const asof = (XO && XO.fetched) || D.pool.fetched;   // the crossover is the newest fetch (the Phase One pool file is kept as it was)
-  document.getElementById('p2asof').textContent = asof ? `As of ${fmtDate(asof)}` : '';
   const from = t => [t.place ? `${ORD(t.place)} of Pool ${esc(t.pool)}` : t.pool ? `Pool ${esc(t.pool)}` : '',
     t.xo ? `${t.xo.res === 'W' ? 'won' : 'lost'} crossover ${t.xo.code ? `<code>${esc(t.xo.code)}</code> ` : ''}${t.xo.score === 'forfeit' ? 'by forfeit' : esc(t.xo.score)}` : t.bye ? 'bye' : ''].filter(Boolean).join(', ');
   // a slot whose map game VJBL drew differently: what each of the map's two teams actually did (Dec 2026)
@@ -930,11 +928,12 @@ if (P2) {
     (XO.bye ? 'then a bye straight to Phase Two' : `then ${XO.res === 'W' ? 'won' : 'lost'} crossover ${XO.game ? `<code>${esc(XO.game)}</code> ` : ''}${sc} against ${esc(short(XO.opp))}${XO.date ? ' on ' + fmtDate(XO.date) : ''}`);
   const inner = document.getElementById('pastInner');
   inner.appendChild(document.getElementById('p1panel'));
-  inner.insertAdjacentHTML('beforeend', `<p class="note">The paths from the other Phase One places${XO.bye ? '' : ' and the other side of the crossover'} can no longer happen, so they are not shown.</p>`);
 }
+const UPD = [D.pool.fetched, XO && XO.fetched, D.p2 && D.p2.fetched].filter(Boolean).sort().pop();
 document.getElementById('foot').innerHTML = [
   ...(D.caveats || []).map(t => `<div>${esc(t)}</div>`),
-  `<div class="src">Source: ${D.teamUrl ? `<a href="${esc(D.teamUrl)}" target="_blank" rel="noopener">PlayHQ results</a>` : 'PlayHQ results'} and the ${D.mapUrl ? `<a href="${esc(D.mapUrl)}" target="_blank" rel="noopener">${esc(D.map || 'VJBL grading map')}</a>` : esc(D.map || 'VJBL grading map')}.</div>`,
+  // "Updated <newest results fetch>" here, not "as of" by each pool heading (Huan, 12 Dec 2026)
+  `<div class="src">${UPD ? `Updated ${fmtDate(UPD)} from` : 'Source:'} ${D.teamUrl ? `<a href="${esc(D.teamUrl)}" target="_blank" rel="noopener">PlayHQ results</a>` : 'PlayHQ results'} and the ${D.mapUrl ? `<a href="${esc(D.mapUrl)}" target="_blank" rel="noopener">${esc(D.map || 'VJBL grading map')}</a>` : esc(D.map || 'VJBL grading map')}.</div>`,
 ].join('');
 render();
 </script>
