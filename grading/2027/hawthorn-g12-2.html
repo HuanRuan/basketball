@@ -13,17 +13,17 @@
    League colours are the grading map's own and the only colour on the page: everything else is ink
    and grey (Huan, Nov 2026 design pass; was an orange accent). */
 :root {
-  --bg: #EEF1F4; --surface: #FFFFFF; --sunk: #F6F8FA; --ink: #15202B; --muted: #5B6875; --line: #D5DCE3;
+  --bg: #EEF1F4; --surface: #FFFFFF; --sunk: #F6F8FA; --mine: #E3EEFA; --ink: #15202B; --muted: #5B6875; --line: #D5DCE3;
   --accent: #15202B; --ok: #23784C; --loss: #B42318; --warn: #A86A00; --off: #A7B0BA;
   --display: "Big Shoulders Display", "Arial Narrow", system-ui, sans-serif;
   --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 /*DARK*/
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0E1318; --surface: #161D25; --sunk: #1B232C; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3541;
+  --bg: #0E1318; --surface: #161D25; --sunk: #1B232C; --mine: #1D3149; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3541;
   --accent: #E6ECF1; --ok: #5CC48C; --loss: #F2867E; --warn: #E0A94A; --off: #4C5864; color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #0E1318; --surface: #161D25; --sunk: #1B232C; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3541;
+  --bg: #0E1318; --surface: #161D25; --sunk: #1B232C; --mine: #1D3149; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3541;
   --accent: #E6ECF1; --ok: #5CC48C; --loss: #F2867E; --warn: #E0A94A; --off: #4C5864; color-scheme: dark }
 /*/DARK*/
 * { box-sizing: border-box }
@@ -55,16 +55,20 @@ th { font: 600 12px/1.2 var(--body); color: var(--muted) }
 td.n, th.n { text-align: right }
 /* narrow: tighter cells, so a ladder with a D column still fits a 320px phone */
 @media (max-width: 400px) { #ladder th, #ladder td { padding: 5px 3px } }
-tr.me td { font-weight: 600 }
-tr.me td:first-child { box-shadow: inset 3px 0 0 var(--accent) }
+/* the team's own row: a soft blue wash, not bold or a bar (Huan, 12 Dec 2026: the black bar was too much, and
+   bold means the winner in the game list) */
+tr.me td { background: var(--mine) }
+tr.me td:first-child { border-radius: 6px 0 0 6px }
+tr.me td:last-child { border-radius: 0 6px 6px 0 }
 /* every game row shares one grid (subgrid): date | teams | "Who wins?" | home | away. The boxes' label and
    two buttons each get a shared column, so the boxes line up down the list (Huan, Nov 2026: they
    zigzagged, each sized to its own names). A played game's names use the box columns, its score the last */
 .games { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto auto auto auto; gap: 8px 10px; margin-top: 14px }
 .game { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; column-gap: 10px; position: relative }
-/* the team's own games carry the ladder's ink bar at the same left edge (Huan, Nov 2026: bold now means the
-   winner, so the row is marked, not the name); the dates sit in by the ladder's cell padding to clear it */
-.game.me::before { content: ""; position: absolute; left: 0; top: -2px; bottom: -2px; width: 3px; background: var(--accent) }
+/* the team's own games carry the ladder's soft wash (Huan, 12 Dec 2026; bold means the winner, so the row is
+   marked, not the name) */
+.game { isolation: isolate }
+.game.me::before { content: ""; position: absolute; inset: -4px -6px; z-index: -1; border-radius: 6px; background: var(--mine) }
 .game .who { grid-column: 2 / 6 }
 .game .score { grid-column: 6; justify-self: end }
 .game.todo .who { grid-column: 2 }
@@ -72,8 +76,9 @@ tr.me td:first-child { box-shadow: inset 3px 0 0 var(--accent) }
 .game .when { color: var(--muted); font-size: 12px; padding-left: 6px }
 /* the team's Phase One crossover under the pool games (Dec 2026): the own-game ink bar, the date, the teams, then
    the time and venue (or the score) */
-.xonext { margin: 12px 0 0; padding: 10px 0 0 9px; border-top: 1px solid var(--line); position: relative; display: grid; gap: 3px }
-.xonext::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 0; width: 3px; background: var(--accent) }
+.xonext { margin: 12px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); position: relative; display: grid; gap: 3px; isolation: isolate }
+/* the team's own crossover: the same soft wash as its games, not a bar (Huan, 12 Dec 2026) */
+.xonext::after { content: ""; position: absolute; inset: 8px -6px -4px; z-index: -1; border-radius: 6px; background: var(--mine) }
 .xonext h3 { font: 600 12px/1.3 var(--body); color: var(--muted) }
 .xonext .xg { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; justify-content: space-between }
 .xonext .tn, .xover .tn { white-space: nowrap }
