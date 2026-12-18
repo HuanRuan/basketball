@@ -498,6 +498,8 @@ const xoFor = f => XO && !XO.bye && XO.place === f.place ? XO : null;
 const p1Res = f => (xoFor(f) && xoFor(f).res) || S.p1[f.place];
 const xoPlayed = x => x && x.hs != null && x.as != null;
 // the team's own result, a small W / L / D tag before the score
+// a record "W-L-D" as "0-3, 1 draw" (no draws: "2-1")
+const recTxt = r => { const [w, l, d] = String(r || '').split('-'); return !r ? '' : d ? `${w}-${l}, ${d} draw${+d > 1 ? 's' : ''}` : `${w}-${l}`; };
 const wl = r => `<span class="wl wl${r}" title="${r === 'W' ? 'Won' : r === 'L' ? 'Lost' : 'Drawn'}">${r}</span> `;
 // '21:40:00' -> '9:40pm'
 const fmtTime = t => { const m = /^(\d\d):(\d\d)/.exec(t || ''); if (!m) return ''; const h = +m[1]; return `${h % 12 || 12}:${m[2]}${h < 12 ? 'am' : 'pm'}`; };
@@ -922,7 +924,7 @@ const REALP = ACT ? (() => { const keep = S; S = { pool: {}, p1: {}, p2: {}, r1:
 if (P2) {
   const pc = esc(P2.pc);
   const lad1 = ACT ? ((D.p1pool.ladder && D.p1pool.ladder[0] && D.p1pool.ladder[0].standings) || []) : lad, row = lad1.find(s => s.team === me);
-  const rec = row ? `${row.W}-${row.L}${row.D ? '-' + row.D : ''}` : '';
+  const rec = row ? recTxt(`${row.W}-${row.L}${row.D ? '-' + row.D : ''}`) : '';
   const sc = XO && !XO.bye && xoPlayed(XO) ? (XO.home === me ? `${XO.hs}-${XO.as}` : `${XO.as}-${XO.hs}`) : '';
   // no "Now in Phase Two …" intro and no "paths … not shown" note under the Phase One games; the Phase One summary
   // line stays, it says how Phase One went while the section is folded (Huan, 12 Dec 2026)
@@ -939,9 +941,10 @@ if (P2) {
   // a slot whose map game VJBL drew differently: what each of the map's two teams actually did (Dec 2026)
   const alt = t => (t.alt || []).map(x => `${esc(short(x.t))} ${x.res === 'W' ? 'beat' : x.res === 'L' ? 'lost to' : 'v'} ${esc(short(x.opp))}${x.score === 'forfeit' ? ' (forfeit)' : x.score ? ' ' + esc(x.score) : ''}`).join('; ');
   const pm = n => n == null ? '' : n > 0 ? '+' + n : String(n);
-  document.getElementById('p2teams').innerHTML = `<tr><th>Team</th><th class="n">Phase One</th><th class="n">+/-</th></tr>` +
+  // "0-3-1" read as a riddle (Huan, 18 Dec 2026): wins-losses, then the draws in words
+  document.getElementById('p2teams').innerHTML = `<tr><th>Team</th><th class="n">Phase One W-L</th><th class="n">+/-</th></tr>` +
     D.p2.teams.map(t => `<tr class="${t.me ? 'me' : ''}" data-slot="${esc(t.slot)}"><td>${t.t ? nm({ t: t.t, i: t.i }) : hum(t.slot)}` +
-      `<span class="from">${t.t ? from(t) : t.alt ? `VJBL drew this game differently from the map: ${alt(t)}` : t.cands ? `one of ${t.cands.map(c => esc(short(c))).join(', ').replace(/, ([^,]*)$/, ' or $1')} (a bye each; VJBL picks which goes here)` : 'not settled by the results yet'}</span></td><td class="n">${esc(t.rec || '')}</td><td class="n">${pm(t.pm)}</td></tr>`).join('');
+      `<span class="from">${t.t ? from(t) : t.alt ? `VJBL drew this game differently from the map: ${alt(t)}` : t.cands ? `one of ${t.cands.map(c => esc(short(c))).join(', ').replace(/, ([^,]*)$/, ' or $1')} (a bye each; VJBL picks which goes here)` : 'not settled by the results yet'}</span></td><td class="n">${esc(recTxt(t.rec))}</td><td class="n">${pm(t.pm)}</td></tr>`).join('');
   document.getElementById('p2pending').textContent = `The Pool ${P2.pc} games aren't on PlayHQ yet.`;
   if (!ACT) p2el.appendChild(document.getElementById('tocome'));
   else {
